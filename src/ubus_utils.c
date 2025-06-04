@@ -23,6 +23,7 @@ typedef int (*callback)(struct blob_buf *b);
 static bool g_bbf_object_available = false;
 static struct ubus_context *ubus_ctx = NULL;
 struct uloop_timeout u_timeout;
+static int ubus_timeout = DEFAULT_UBUS_TIMEOUT;
 
 static int icwmp_register_object(struct ubus_context *ctx);
 
@@ -468,9 +469,24 @@ int icwmp_ubus_invoke(const char *obj, const char *method, struct blob_attr *msg
 	}
 
 	if (!ubus_lookup_id(ubus_ctx, obj, &id))
-		rc = ubus_invoke(ubus_ctx, id, method, msg, icwmp_callback, callback_arg, 60000);
+		rc = ubus_invoke(ubus_ctx, id, method, msg, icwmp_callback, callback_arg, ubus_timeout);
 	else
 		rc = -1;
+
+	return rc;
+}
+
+int icwmp_ubus_invoke_timeout(const char *obj, const char *method, struct blob_attr *msg,
+			icwmp_ubus_cb icwmp_callback, void *callback_arg, int timeout)
+{
+	int rc = 0;
+
+	if (timeout > DEFAULT_UBUS_TIMEOUT)
+		ubus_timeout = timeout;
+
+	rc = icwmp_ubus_invoke(obj, method, msg, icwmp_callback, callback_arg);
+
+	ubus_timeout = DEFAULT_UBUS_TIMEOUT;
 
 	return rc;
 }

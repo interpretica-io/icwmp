@@ -301,22 +301,6 @@ void ubus_get_bank_status_callback(struct ubus_request *req, int type __attribut
 		bank->status = 0;
 }
 
-int get_applied_firmware_status(struct fwbank_dump *bank)
-{
-	int e;
-	struct blob_buf b = { 0 };
-	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
-	blob_buf_init(&b, 0);
-
-	e = icwmp_ubus_invoke("fwbank", "dump", b.head, ubus_get_available_bank_callback, &bank);
-
-	if (e != 0) {
-		CWMP_LOG(INFO, "fwbank dump ubus method failed: Ubus err code: %d", e);
-	}
-	blob_buf_free(&b);
-	return e;
-}
-
 /*
  * Apply the new firmware
  */
@@ -384,47 +368,71 @@ bool cwmp_apply_web_content(char *filepath)
 	return status;
 }
 
-void wait_firmware_to_be_applied(int bank_id)
+void fw_upgrade_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
 {
-	int count = 0;
+	char **fault = (char **)req->priv;
+	const struct blobmsg_policy p[1] = { { "results", BLOBMSG_TYPE_ARRAY } };
+	struct blob_attr *tb[1] = { NULL };
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+	if (tb[0]) {
+		struct blob_attr *attr = NULL;
+		int rem = 0;
 
-	do {
-		struct fwbank_dump bank = {.bank_id = bank_id, .status = 0};
-		if (get_applied_firmware_status(&bank) != CWMP_OK)
-			continue;
+		blobmsg_for_each_attr(attr, tb[0], rem) {
+			const struct blobmsg_policy p1[1] = { { "output", BLOBMSG_TYPE_ARRAY } };
+			struct blob_attr *tb1[1] = { NULL };
+			blobmsg_parse(p1, 1, tb1, blobmsg_data(attr), blobmsg_len(attr));
 
-		if (bank.status == 1)
-			break;
+			if (tb1[0]) {
+				struct blob_attr *param = NULL;
+				int len = 0;
 
-		sleep(2);
-		count++;
-	} while(count < 20);
+				blobmsg_for_each_attr(param, tb1[0], len) {
+					const struct blobmsg_policy p2[1] = { { "fault", BLOBMSG_TYPE_INT32 } };
+					struct blob_attr *tb2[1] = { NULL };
+					blobmsg_parse(p2, 1, tb2, blobmsg_data(param), blobmsg_len(param));
+
+					if (tb2[0]) {
+						*fault = strdup("9010");
+						return;
+					}
+				}
+			}
+		}
+		*fault = NULL;
+	} else {
+		*fault = strdup("9010");
+	}
 }
 
 int cwmp_apply_multiple_firmware()
 {
+	char *fault_code = NULL;
 	int e;
 	int bank_id = get_available_bank_id();
 	if (bank_id <= 0)
 		return -1;
 
+	char path[128] = {0}, url[128] = {0};
+	snprintf(path, sizeof(path), "Device.DeviceInfo.FirmwareImage.%d.Download()", bank_id);
+	snprintf(url, sizeof(url), "file://%s", FIRMWARE_UPGRADE_IMAGE);
+
 	struct blob_buf b = { 0 };
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
-	bb_add_string(&b, "path", FIRMWARE_UPGRADE_IMAGE);
-	blobmsg_add_u8(&b, "auto_activate", false);
-	blobmsg_add_u32(&b, "bank", bank_id);
-	blobmsg_add_u8(&b, "keep_settings", cwmp_ctx.conf.fw_upgrade_keep_settings);
+	bb_add_string(&b, "path", path);
+	void *tbl = blobmsg_open_table(&b, "input");
+	bb_add_string(&b, "URL", url);
+	blobmsg_close_table(&b, tbl);
 
-	e = icwmp_ubus_invoke("fwbank", "upgrade", b.head, NULL, NULL);
+	e = icwmp_ubus_invoke_timeout(BBFDM_OBJECT_NAME, "operate", b.head, fw_upgrade_callback, &fault_code, 120000);
 	blob_buf_free(&b);
 
-	if (e != 0) {
-		CWMP_LOG(INFO, "fwbank upgrade ubus method failed: Ubus err code: %d", e);
+	if (e != 0 || CWMP_STRLEN(fault_code) != 0) {
+		CWMP_LOG(INFO, "fwbank upgrade ubus method failed: Ubus err code: %d, fault code: %s", e, fault_code ? fault_code : "");
+		FREE(fault_code);
 		return -2;
 	}
-	//wait until the apply completes
-	wait_firmware_to_be_applied(bank_id);
 
 	//set /var/state 'switch_bank' option
 	set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.switch_bank", "1");
