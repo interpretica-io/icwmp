@@ -410,8 +410,10 @@ static void load_inform_xml_schema(mxml_node_t **tree)
 
 		LIST_HEAD(parameters_list);
 		char *err = cwmp_get_parameter_values(parameter_name, &parameters_list);
-		if (err || list_empty(&parameters_list))
+		if (err || list_empty(&parameters_list)) {
+			memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 			continue;
+		}
 
 		char *events_str_list = param_iter->value;
 		if (!check_inform_parameter_events_list_corresponding(events_str_list, &(cwmp_ctx.session->events)))
@@ -2403,12 +2405,16 @@ int cwmp_create_fault_message(struct rpc *rpc_cpe, int fault_code, const char *f
 
 	MXML_DELETE(cwmp_ctx.session->tree_out);
 
-	if (xml_prepare_msg_out(cwmp_ctx.session))
+	if (xml_prepare_msg_out(cwmp_ctx.session)) {
+		memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 		return -1;
+	}
 
 	CWMP_LOG(INFO, "Preparing the Fault message");
-	if (rpc_cpe_methods[RPC_CPE_FAULT].handler(rpc_cpe))
+	if (rpc_cpe_methods[RPC_CPE_FAULT].handler(rpc_cpe)) {
+		memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 		return -1;
+	}
 
 	rpc_cpe->type = RPC_CPE_FAULT;
 

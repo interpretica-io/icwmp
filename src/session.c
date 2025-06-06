@@ -826,7 +826,8 @@ int run_session_end_func(void)
 	}
 
 	INIT_LIST_HEAD(&intf_reset_list);
-
+	memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 	end_session_flag = 0;
+
 	return CWMP_OK;
 }
