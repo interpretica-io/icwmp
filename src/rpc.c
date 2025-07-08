@@ -1174,7 +1174,11 @@ int cwmp_handle_rpc_cpe_set_parameter_values(struct rpc *rpc)
 		goto fault;
 	}
 
-	xml_data_list_to_dm_parameter_list(&xml_list_set_param_value, &list_set_param_value);
+	fault_code = xml_data_list_to_dm_parameter_list(&xml_list_set_param_value, &list_set_param_value);
+	if (fault_code != FAULT_CPE_NO_FAULT) {
+		err_msg = "Duplicate parameter name found in the SPV parameter list";
+		goto fault;
+	}
 
 	/* Before set check if exists Device.ManagementServer.InformParameter.{i}.ParameterName with ForcedInform Parameter */
 	fault_code = validate_inform_parameter_name(&list_set_param_value);

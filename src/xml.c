@@ -1084,10 +1084,30 @@ void dm_parameter_list_to_xml_data_list(struct list_head *dm_parameter_list, str
 	}
 }
 
-void xml_data_list_to_dm_parameter_list(struct list_head *xml_data_list, struct list_head *dm_parameter_list)
+static int validate_duplicate_param_name(const char *xml_param, struct list_head *dm_parameter_list)
 {
-	struct xml_list_data *xml_data;
+	struct cwmp_dm_parameter *param_value = NULL;
+
+	if (CWMP_STRLEN(xml_param) == 0)
+		return 0;
+
+	list_for_each_entry(param_value, dm_parameter_list, list) {
+		if (CWMP_STRCMP(param_value->name, xml_param) == 0)
+			return -1;
+	}
+
+	return 0;
+}
+
+int xml_data_list_to_dm_parameter_list(struct list_head *xml_data_list, struct list_head *dm_parameter_list)
+{
+	struct xml_list_data *xml_data = NULL;
 	list_for_each_entry (xml_data, xml_data_list, list) {
+		/* duplicate parameter name should not exist */
+		if (0 != validate_duplicate_param_name(xml_data->param_name, dm_parameter_list)) {
+			return FAULT_CPE_INVALID_ARGUMENTS;
+		}
+
 		struct cwmp_dm_parameter *dm_parameter;
 		dm_parameter = calloc(1, sizeof(struct cwmp_dm_parameter));
 		list_add_tail(&dm_parameter->list, dm_parameter_list);
@@ -1098,6 +1118,8 @@ void xml_data_list_to_dm_parameter_list(struct list_head *xml_data_list, struct 
 		dm_parameter->notification = xml_data->notification;
 		dm_parameter->writable =xml_data->notification;
 	}
+
+	return FAULT_CPE_NO_FAULT;
 }
 
 void xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struct list_head *cdu_operations_list)
