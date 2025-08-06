@@ -28,5 +28,6 @@ echo "Starting base services"
 cp ./gitlab-ci/icwmp-base.conf /etc/supervisor/conf.d/
 supervisorctl reread
 supervisorctl update
-sleep 5
+supervisorctl restart all
+sleep 10
 supervisorctl status

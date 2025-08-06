@@ -68,6 +68,7 @@ for test in $(cat test/script/run_sequence.txt); do
 done
 
 echo "Stop all services"
+sleep 10
 supervisorctl stop icwmpd
 
 sleep 10
