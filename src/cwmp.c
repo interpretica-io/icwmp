@@ -217,6 +217,7 @@ static int cwmp_init(void)
 	if (cwmp_stop == true)
 		return CWMP_GEN_ERR;
 
+	set_cpe_port_conf(cwmp_ctx.conf.connection_request_port);
 	cwmp_get_deviceid();
 
 	/* Load default force inform parameters */

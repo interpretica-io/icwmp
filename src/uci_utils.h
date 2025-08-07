@@ -39,6 +39,6 @@ int del_uci_list_value(const char *conf_dir, char *path, char *value);
 int get_inform_parameters_uci(struct list_head *inform_head);
 int commit_uci_package(char *package, const char *conf_dir, const char *save_dir);
 int get_global_config();
-
+void set_cpe_port_conf(int cr_cpe_port);
 
 #endif

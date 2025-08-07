@@ -123,6 +123,7 @@ typedef struct config {
 	time_t schedule_reboot;
 	time_t time;
 	time_t heart_time;
+	int cpe_bind_retries;
 
 	unsigned int active_notif_throttle;
 	unsigned int md_notif_limit;

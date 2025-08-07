@@ -382,6 +382,13 @@
           "required": "no",
           "default": "0",
           "description": "If set to **1**, icwmp will skip datatype validation on SPV operations."
+        },
+        {
+          "name": "bind_retries",
+          "type": "integer",
+          "required": "no",
+          "default": "5",
+          "description": "Specifies number of retries to be performed on socket binding failure. If set to **0** or **not configured**, means retry infinitely"
         }
       ]
     },

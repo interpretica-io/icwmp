@@ -1355,6 +1355,9 @@ void stop_service(void)
 {
 	struct blob_buf bb;
 
+	// Remove port rules from firewall since cwmp is disabled
+	apply_allowed_cr_ip_port();
+
 	memset(&bb, 0, sizeof(struct blob_buf));
 	blob_buf_init(&bb, 0);
 

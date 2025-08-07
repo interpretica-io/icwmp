@@ -632,13 +632,14 @@ http_end:
 
 void icwmp_http_server_init(void)
 {
+	int y = 0;
 	struct sockaddr_in6 server = { 0 };
-	unsigned short cr_port;
+	unsigned short cr_port = 0;
 	unsigned short prev_cr_port = (unsigned short)(cwmp_ctx.conf.connection_request_port);
+	int max_retry = cwmp_ctx.conf.cpe_bind_retries;
 
 	for (;;) {
 		cr_port = (unsigned short)(cwmp_ctx.conf.connection_request_port);
-		unsigned short i = (DEFAULT_CONNECTION_REQUEST_PORT == cr_port) ? 1 : 0;
 		//Create socket
 		if (cwmp_stop)
 			return;
@@ -661,30 +662,44 @@ void icwmp_http_server_init(void)
 		server.sin6_family = AF_INET6;
 		server.sin6_addr = in6addr_any;
 
-		for (;; i++) {
+		for (;;) {
 			if (cwmp_stop)
 				return;
 
+			CWMP_LOG(INFO, "Trying to use connection request port: %d", cr_port);
 			server.sin6_port = htons(cr_port);
 			//Bind
 			if (bind(cwmp_ctx.cr_socket_desc, (struct sockaddr *)&server, sizeof(server)) < 0) {
 				//print the error message
-				CWMP_LOG(ERROR, "Could not bind server socket on the port %d, Error no is : %d, Error description is : %s", cr_port, errno, strerror(errno));
-				cr_port = DEFAULT_CONNECTION_REQUEST_PORT + i;
-				CWMP_LOG(INFO, "Trying to use another connection request port: %d", cr_port);
+				CWMP_LOG(ERROR, "Could not bind server socket on port %d, Err no: %d, Err string: %s", cr_port, errno, strerror(errno));
+
+				if (max_retry == 0) {
+					// Need to infinitely try with configured port
+					sleep(2);
+					continue;
+				}
+
+				if (y < max_retry) {
+					// retry with same port for max_retry times
+					y = y + 1;
+					sleep(2);
+					continue;
+				}
+
+				// Max retries expired, switch to next random port
+				y = 0;
+				cr_port = cr_port + 1;
+				sleep(2);
 				continue;
 			}
+
 			break;
 		}
 		break;
 	}
 
 	if (cr_port != prev_cr_port) {
-		char cr_port_str[6];
-		snprintf(cr_port_str, 6, "%hu", cr_port);
-		cr_port_str[5] = '\0';
-		set_uci_path_value(NULL, "cwmp.cpe.port", cr_port_str);
-		connection_request_port_value_change(cr_port);
+		set_cpe_port_conf(cr_port);
 		cwmp_ctx.cr_ip_port_change = true;
 	}
 

@@ -851,6 +851,7 @@ void periodic_check_notifiy(struct uloop_timeout *timeout  __attribute__((unused
 
 void trigger_periodic_notify_check()
 {
+	uloop_timeout_cancel(&check_notify_timer);
 	uloop_timeout_set(&check_notify_timer, 10);
 }
 

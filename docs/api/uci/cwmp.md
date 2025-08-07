@@ -725,12 +725,46 @@
                       <div class="td_row_odd">7547</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">The port used for connection request.</div>
+                      <div class="td_row_odd">The port allowed for incoming connection request.</div>
                     </td>
                   </tr>
                   <tr>
                     <td class="td_row_even">
-                      <div class="td_row_even">path</div>
+                      <div class="td_row_even">allowed_cr_ip</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">list</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">null</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">List of subnets or ips from where incoming connection requests are allowed e.g 10.2.1.0/24 or 10.2.1.5/32. So connection requests are allowed with SRC IP in range of '10.2.1.1 - 10.2.1.254' or from 10.2.1.5 and with dest port same as &lt;B&gt;port&lt;/B&gt;. Empty value means only destination port will be used and connection requests on the valid port will be accepted irrespective of any src IP.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">path</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">string</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">/</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">CPE Connection request URI path</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">instance_mode</div>
                     </td>
                     <td class="td_row_even">
                       <div class="td_row_even">string</div>
@@ -739,10 +773,10 @@
                       <div class="td_row_even">no</div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">/</div>
+                      <div class="td_row_even">InstanceNumber</div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">CPE Connection request URI path</div>
+                      <div class="td_row_even">Configure the instance mode to use. Supported instance modes are : &lt;B&gt;InstanceNumber&lt;/B&gt; and &lt;B&gt;InstanceAlias&lt;/B&gt;.</div>
                     </td>
                   </tr>
                   <tr>
@@ -781,7 +815,109 @@
                   </tr>
                   <tr>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">instance_mode</div>
+                      <div class="td_row_odd">session_timeout</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">uinteger</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">60</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">Represents the number of seconds that should be used by the ACS as the amount of time to wait before timing out a CWMP session due to the CPE not responding.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">notification</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">boolean</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even"></div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">If set to **1**, it enables the notification feature.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">exec_download</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">boolean</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd"></div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">If set to **1**, Specifies if Download method is executed.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">log_to_syslog</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">boolean</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even"></div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">If set to **1**, the cwmp log will be appended to busybox syslog.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">periodic_notify_enable</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">boolean</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">1</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">If set to **1**, icwmp will be able to detect parameter value change at any time.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">periodic_notify_interval</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">integer</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">10</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">Interval in sec to check for value change notifications</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">custom_notify_json</div>
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">string</div>
@@ -790,146 +926,10 @@
                       <div class="td_row_odd">no</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">InstanceNumber</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">Configure the instance mode to use. Supported instance modes are : &lt;B&gt;InstanceNumber&lt;/B&gt; and &lt;B&gt;InstanceNumber&lt;/B&gt;.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">session_timeout</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">uinteger</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">60</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">Represents the number of seconds that should be used by the ACS as the amount of time to wait before timing out a CWMP session due to the CPE not responding.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">notification</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">boolean</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">no</div>
-                    </td>
-                    <td class="td_row_odd">
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">If set to **1**, it enables the notification feature.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">exec_download</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">boolean</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even"></div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">If set to **1**, Specifies if Download method is executed.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">log_to_syslog</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">boolean</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">no</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd"></div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">If set to **1**, the cwmp log will be appended to busybox syslog.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">periodic_notify_enable</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">boolean</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">1</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">If set to **1**, icwmp will be able to detect parameter value change at any time.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">periodic_notify_interval</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">integer</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">no</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">10</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">Interval in sec to check for value change notifications</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">custom_notify_json</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">string</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even"></div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">Define absolute path of the JSON containing parameters on which notification get enabled as per the definition. See readme for examples.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">allowed_cr_ip</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">list</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">no</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd"></div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">List of subnets or ips from where incoming connection requests are allowed e.g 10.2.1.0/24 or 10.2.1.5/32. So connection requests are allowed with src IP in range of &lt10.2.1.1 - 10.2.1.254&gt or from 10.2.1.5 and with dest-port same as &ltport&gt; Empty value means only destination port will be used and connection requests on the valid port will be accepted irrespective of any src IP.</div>
+                      <div class="td_row_odd">Define absolute path of the JSON containing parameters on which notification get enabled as per the definition. See readme for examples.</div>
                     </td>
                   </tr>
                   <tr>
@@ -981,6 +981,23 @@
                     </td>
                     <td class="td_row_even">
                       <div class="td_row_even">If set to **1**, icwmp will skip datatype validation on SPV operations.</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">bind_retries</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">integer</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">5</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">Specifies number of retries to be performed on socket binding failure. If set to **0** or **not configured**, means retry infinitely</div>
                     </td>
                   </tr>
                 </tbody>

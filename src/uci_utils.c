@@ -283,6 +283,7 @@ static void config_get_cpe_elements(struct uci_section *s)
 		UCI_CPE_USE_CURL_IFNAME,
 		UCI_CPE_DISABLE_DATATYPE_CHECK,
 		UCI_CPE_ALLOWED_CR_IP,
+		UCI_CPE_BIND_RETRIES,
 		__MAX_NUM_UCI_CPE_ATTRS,
 	};
 
@@ -311,6 +312,7 @@ static void config_get_cpe_elements(struct uci_section *s)
 		[UCI_CPE_USE_CURL_IFNAME] = { .name = "use_curl_ifname", .type = UCI_TYPE_STRING },
 		[UCI_CPE_DISABLE_DATATYPE_CHECK] = { .name = "disable_datatype_check", .type = UCI_TYPE_STRING },
 		[UCI_CPE_ALLOWED_CR_IP] = { .name = "allowed_cr_ip", .type = UCI_TYPE_LIST },
+		[UCI_CPE_BIND_RETRIES] = { .name = "bind_retries", .type = UCI_TYPE_STRING },
 	};
 
 	struct uci_option *cpe_tb[__MAX_NUM_UCI_CPE_ATTRS];
@@ -338,7 +340,7 @@ static void config_get_cpe_elements(struct uci_section *s)
 	char *port = get_value_from_uci_option(cpe_tb[UCI_CPE_PORT]);
 	if (strlen(port) != 0) {
 		int a = (int)strtol(port, NULL, 10);
-		cwmp_ctx.conf.connection_request_port = (a != 0) ? a : DEFAULT_CONNECTION_REQUEST_PORT;
+		cwmp_ctx.conf.connection_request_port = (a > 0) ? a : DEFAULT_CONNECTION_REQUEST_PORT;
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request port: %d", cwmp_ctx.conf.connection_request_port);
 
@@ -468,6 +470,15 @@ static void config_get_cpe_elements(struct uci_section *s)
 	}
 
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe allowed_cr_ip: %s", cwmp_ctx.conf.valid_cr_ip);
+
+	cwmp_ctx.conf.cpe_bind_retries = 0;
+	char *bind_count = get_value_from_uci_option(cpe_tb[UCI_CPE_BIND_RETRIES]);
+	if (strlen(bind_count) != 0) {
+		int a = (int)strtol(bind_count, NULL, 10);
+		cwmp_ctx.conf.cpe_bind_retries = (a > 0) ? a : 0;
+	}
+
+	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe bind retries: %d", cwmp_ctx.conf.cpe_bind_retries);
 }
 
 static void config_get_lwn_elements(struct uci_section *s)
@@ -1070,4 +1081,13 @@ exit:
 	pthread_mutex_unlock(&mutex_config_load);
 
 	return ret;
+}
+
+void set_cpe_port_conf(int cr_cpe_port)
+{
+	if (cr_cpe_port > 0) {
+		char cr_port_str[BUF_SIZE_16] = {0};
+		snprintf(cr_port_str, sizeof(cr_port_str), "%d", cr_cpe_port);
+		set_uci_path_value(NULL, "cwmp.cpe.port", cr_port_str);
+	}
 }
