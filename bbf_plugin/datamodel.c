@@ -521,7 +521,7 @@ static void get_management_ip_port(char **listen_addr)
 
 	dmuci_get_option_value_string("cwmp", "cpe", "default_wan_interface", &interface);
 	dmuci_get_option_value_string("cwmp", "cpe", "interface", &l3_device);
-	dmuci_get_option_value_string("cwmp", "cpe", "port", &port);
+	dmuci_get_option_value_string_varstate("icwmp", "cpe", "port", &port);
 	dmuci_get_option_value_string_varstate("icwmp", "acs", "ip_version", &ip_version);
 
 	if (DM_STRLEN(port) == 0)

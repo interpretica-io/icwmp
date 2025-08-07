@@ -1088,6 +1088,6 @@ void set_cpe_port_conf(int cr_cpe_port)
 	if (cr_cpe_port > 0) {
 		char cr_port_str[BUF_SIZE_16] = {0};
 		snprintf(cr_port_str, sizeof(cr_port_str), "%d", cr_cpe_port);
-		set_uci_path_value(NULL, "cwmp.cpe.port", cr_port_str);
+		set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.port", cr_port_str);
 	}
 }

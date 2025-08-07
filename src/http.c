@@ -630,12 +630,30 @@ http_end:
 	FREE(cr_path);
 }
 
+static unsigned short get_prev_connection_request_port(void)
+{
+	char value[BUF_SIZE_16] = {0};
+	unsigned short prev_cr_port = 0;
+
+	prev_cr_port = (unsigned short)(cwmp_ctx.conf.connection_request_port);
+
+	get_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.port", value, BUF_SIZE_16);
+	if (strlen(value) != 0) {
+		unsigned short temp = (unsigned short)strtoul(value, NULL, 10);
+		if (temp > 0) {
+			prev_cr_port = temp;
+		}
+	}
+
+	return prev_cr_port;
+}
+
 void icwmp_http_server_init(void)
 {
 	int y = 0;
 	struct sockaddr_in6 server = { 0 };
 	unsigned short cr_port = 0;
-	unsigned short prev_cr_port = (unsigned short)(cwmp_ctx.conf.connection_request_port);
+	unsigned short prev_cr_port = get_prev_connection_request_port();
 	int max_retry = cwmp_ctx.conf.cpe_bind_retries;
 
 	for (;;) {
