@@ -336,13 +336,20 @@ static void config_get_cpe_elements(struct uci_section *s)
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request timeout: %d", cwmp_ctx.conf.cr_timeout);
 
-	cwmp_ctx.conf.connection_request_port = DEFAULT_CONNECTION_REQUEST_PORT;
+	int a = 0;
+	bool cpe_port_configured = true;
 	char *port = get_value_from_uci_option(cpe_tb[UCI_CPE_PORT]);
 	if (strlen(port) != 0) {
-		int a = (int)strtol(port, NULL, 10);
-		cwmp_ctx.conf.connection_request_port = (a > 0) ? a : DEFAULT_CONNECTION_REQUEST_PORT;
+		a = (int)strtol(port, NULL, 10);
 	}
-	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request port: %d", cwmp_ctx.conf.connection_request_port);
+
+	if (a > 0) {
+		cwmp_ctx.conf.connection_request_port = a;
+		CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request port: %d", cwmp_ctx.conf.connection_request_port);
+	} else {
+		cpe_port_configured = false;
+		cwmp_ctx.conf.connection_request_port = get_random_cpe_port();
+	}
 
 	char *crpath = get_value_from_uci_option(cpe_tb[UCI_CPE_CRPATH]);
 	if (CWMP_STRLEN(crpath) == 0) {
@@ -471,14 +478,18 @@ static void config_get_cpe_elements(struct uci_section *s)
 
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe allowed_cr_ip: %s", cwmp_ctx.conf.valid_cr_ip);
 
-	cwmp_ctx.conf.cpe_bind_retries = 0;
-	char *bind_count = get_value_from_uci_option(cpe_tb[UCI_CPE_BIND_RETRIES]);
-	if (strlen(bind_count) != 0) {
-		int a = (int)strtol(bind_count, NULL, 10);
-		cwmp_ctx.conf.cpe_bind_retries = (a > 0) ? a : 0;
+	if (cpe_port_configured == true) {
+		cwmp_ctx.conf.cpe_bind_retries = 0;
+		char *bind_count = get_value_from_uci_option(cpe_tb[UCI_CPE_BIND_RETRIES]);
+		if (strlen(bind_count) != 0) {
+			int a = (int)strtol(bind_count, NULL, 10);
+			cwmp_ctx.conf.cpe_bind_retries = (a > 0) ? a : 0;
+		}
+		CWMP_LOG(DEBUG, "CWMP CONFIG - cpe bind retries: %d", cwmp_ctx.conf.cpe_bind_retries);
+	} else {
+		cwmp_ctx.conf.cpe_bind_retries = 1;
+		CWMP_LOG(DEBUG, "CWMP CONFIG - cpe bind retries set to 1 since random cpe port selected");
 	}
-
-	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe bind retries: %d", cwmp_ctx.conf.cpe_bind_retries);
 }
 
 static void config_get_lwn_elements(struct uci_section *s)

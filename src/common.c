@@ -24,6 +24,7 @@
 #include "common.h"
 #include "cwmp_cli.h"
 #include "uci_utils.h"
+#include "ssl_utils.h"
 #include "ubus_utils.h"
 #include "log.h"
 
@@ -1375,4 +1376,20 @@ void apply_allowed_cr_ip_port(void)
 	if (pp) {
 		pclose(pp);
 	}
+}
+
+int get_random_cpe_port(void)
+{
+	unsigned int min = 30000;
+	unsigned int max = 45000;
+	unsigned int rand_port = 0;
+
+	char *rand = generate_random_string(4);
+	if (rand) {
+		unsigned int tmp_rand = (unsigned int)strtoul(rand, NULL, 16);
+		rand_port = min + (tmp_rand % (max - min + 1));
+		free(rand);
+	}
+
+	return rand_port ? rand_port : DEFAULT_CONNECTION_REQUEST_PORT;
 }

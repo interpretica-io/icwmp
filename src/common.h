@@ -703,4 +703,5 @@ bool end_session_reload_pending(void);
 void add_path_list(struct list_head *list, char *str);
 void free_path_list(struct list_head *list);
 void apply_allowed_cr_ip_port(void);
+int get_random_cpe_port(void);
 #endif
