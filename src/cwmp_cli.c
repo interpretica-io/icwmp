@@ -80,6 +80,8 @@ char *cmd_set_exec_func(struct cmd_input in, union cmd_result *res)
 		return "9003";
 
 	LIST_HEAD(faults_list);
+	modified_uci_list = (struct list_head *)malloc(sizeof(struct list_head));
+	INIT_LIST_HEAD(modified_uci_list);
 
 	int fault_idx = cwmp_set_parameter_value(in.first_input, in.second_input, NULL, &faults_list);
 	if (fault_idx != FAULT_CPE_NO_FAULT) {
@@ -96,6 +98,7 @@ char *cmd_set_exec_func(struct cmd_input in, union cmd_result *res)
 		icwmp_asprintf(&fault, "%d", res->obj_res.fault_code);
 
 		icwmp_restart_services(RELOAD_END_SESSION, false, false);
+		cwmp_free_modified_uci_list();
 
 		return fault;
 	}
@@ -103,6 +106,7 @@ char *cmd_set_exec_func(struct cmd_input in, union cmd_result *res)
 	set_rpc_parameter_key(in.third_input);
 
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
+	cwmp_free_modified_uci_list();
 
 	return NULL;
 }
@@ -126,6 +130,9 @@ char *cmd_add_exec_func(struct cmd_input in, union cmd_result *res)
 	if (in.first_input == NULL)
 		return "9003";
 
+	modified_uci_list = (struct list_head *)malloc(sizeof(struct list_head));
+	INIT_LIST_HEAD(modified_uci_list);
+
 	bool status = cwmp_add_object(in.first_input, &res->obj_res);
 	if (!status) {
 		char *fault = NULL;
@@ -133,6 +140,7 @@ char *cmd_add_exec_func(struct cmd_input in, union cmd_result *res)
 		icwmp_asprintf(&fault, "%d", res->obj_res.fault_code);
 
 		icwmp_restart_services(RELOAD_END_SESSION, false, false);
+		cwmp_free_modified_uci_list();
 
 		return fault;
 	}
@@ -140,6 +148,7 @@ char *cmd_add_exec_func(struct cmd_input in, union cmd_result *res)
 	set_rpc_parameter_key(in.second_input);
 
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
+	cwmp_free_modified_uci_list();
 
 	return NULL;
 }
@@ -176,6 +185,9 @@ char *cmd_del_exec_func(struct cmd_input in, union cmd_result *res)
 	if (in.first_input == NULL)
 		return "9003";
 
+	modified_uci_list = (struct list_head *)malloc(sizeof(struct list_head));
+	INIT_LIST_HEAD(modified_uci_list);
+
 	bool status = cwmp_delete_object(in.first_input, &res->obj_res);
 	if (!status) {
 		char *fault = NULL;
@@ -183,6 +195,7 @@ char *cmd_del_exec_func(struct cmd_input in, union cmd_result *res)
 		icwmp_asprintf(&fault, "%d", res->obj_res.fault_code);
 
 		icwmp_restart_services(RELOAD_END_SESSION, false, false);
+		cwmp_free_modified_uci_list();
 
 		return fault;
 	}
@@ -190,6 +203,7 @@ char *cmd_del_exec_func(struct cmd_input in, union cmd_result *res)
 	set_rpc_parameter_key(in.second_input);
 
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
+	cwmp_free_modified_uci_list();
 
 	return NULL;
 }

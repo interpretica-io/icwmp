@@ -48,6 +48,21 @@ static struct blob_attr *get_results_array(struct blob_attr *msg)
 	return tb[0];
 }
 
+static struct blob_attr *get_modified_uci_array(struct blob_attr *msg)
+{
+	struct blob_attr *tb[1] = {0};
+	const struct blobmsg_policy p[1] = {
+			{ "modified_uci", BLOBMSG_TYPE_ARRAY }
+	};
+
+	if (msg == NULL)
+		return NULL;
+
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+
+	return tb[0];
+}
+
 static void prepare_optional_table(struct blob_buf *b)
 {
 	void *table = blobmsg_open_table(b, "optional");
@@ -680,6 +695,15 @@ static void ubus_set_value_callback(struct ubus_request *req, int type __attribu
 		return;
 
 	struct setm_values_res *result = (struct setm_values_res *)req->priv;
+
+	struct blob_attr *modified_uci = get_modified_uci_array(msg);
+	if (modified_uci) {
+		blobmsg_for_each_attr(cur, modified_uci, rem) {
+			char *config_name = blobmsg_get_string(cur);
+			cwmp_add_modified_uci_list(config_name);
+		}
+	}
+
 	struct blob_attr *parameters = get_results_array(msg);
 
 	if (parameters == NULL) {
@@ -687,6 +711,8 @@ static void ubus_set_value_callback(struct ubus_request *req, int type __attribu
 		return;
 	}
 
+	cur = NULL;
+	rem = 0;
 	blobmsg_for_each_attr(cur, parameters, rem) {
 		struct blob_attr *tb[4] = {0};
 
@@ -801,6 +827,15 @@ static void ubus_objects_callback(struct ubus_request *req, int type __attribute
 		return;
 
 	struct object_result *result = (struct object_result *)req->priv;
+
+	struct blob_attr *modified_uci = get_modified_uci_array(msg);
+	if (modified_uci) {
+		blobmsg_for_each_attr(cur, modified_uci, rem) {
+			char *config_name = blobmsg_get_string(cur);
+			cwmp_add_modified_uci_list(config_name);
+		}
+	}
+
 	struct blob_attr *objects = get_results_array(msg);
 
 	if (objects == NULL) {
@@ -808,6 +843,8 @@ static void ubus_objects_callback(struct ubus_request *req, int type __attribute
 		return;
 	}
 
+	cur = NULL;
+	rem = 0;
 	blobmsg_for_each_attr(cur, objects, rem) {
 		struct blob_attr *tb[4] = {0};
 

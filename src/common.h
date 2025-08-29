@@ -80,6 +80,7 @@
 #define DM_PPP_INTERFACE_PATH "Device\\.PPP\\.Interface\\."
 #define DM_IP_INTERFACE_PATH "Device\\.IP\\.Interface\\."
 #define DEFAULT_CR_TIMEOUT 5 /* In Seconds */
+#define CRITICAL_DEF_JSON "/etc/bbfdm/critical_services.json"
 
 #define foreach_elt_in_strlist(elt, str, delim) \
         char *tmpchr; \
@@ -94,6 +95,7 @@ extern struct uloop_timeout periodic_session_timer;
 extern struct uloop_timeout retry_session_timer;
 extern struct list_head intf_reset_list;
 extern struct list_head force_inform_list;
+extern struct list_head *modified_uci_list;
 
 enum service_apply_type {
 	RELOAD_END_SESSION,
@@ -697,6 +699,7 @@ void *cwmp_memset(void *src, int val, size_t size, const char *origin, int pos);
 void *cwmp_memcpy(void *dst, const void *src, size_t size, const char *origin, int pos);
 int regex_replace(char **str, const char *pattern, const char *replace, int *match_count);
 void stop_service(void);
+void icwmp_init_critical_services(void);
 void icwmp_free_critical_services(void);
 bool end_session_reload_service(const char *service);
 bool end_session_reload_pending(void);
@@ -704,4 +707,6 @@ void add_path_list(struct list_head *list, char *str);
 void free_path_list(struct list_head *list);
 void apply_allowed_cr_ip_port(void);
 int get_random_cpe_port(void);
+void cwmp_add_modified_uci_list(const char *config_file);
+void cwmp_free_modified_uci_list(void);
 #endif

@@ -354,6 +354,46 @@ void cwmp_free_all_list_param_fault(struct list_head *list_param_fault)
 	}
 }
 
+void cwmp_add_modified_uci_list(const char *config_file)
+{
+	path_list_t *node = NULL;
+	bool exists = false;
+
+	if (modified_uci_list == NULL || CWMP_STRLEN(config_file) == 0)
+		return;
+
+	list_for_each_entry(node, modified_uci_list, list) {
+		if (CWMP_STRCMP(node->path, config_file) == 0) {
+			exists = true;
+			break;
+		}
+	}
+
+	if (exists)
+		return;
+
+	node = (path_list_t *)calloc(1, sizeof(path_list_t));
+	if (!node)
+		return;
+
+	list_add_tail(&node->list, modified_uci_list);
+
+	snprintf(node->path, sizeof(node->path), "%s", config_file);
+}
+
+void cwmp_free_modified_uci_list(void)
+{
+	path_list_t *node = NULL, *tmp = NULL;
+
+	list_for_each_entry_safe(node, tmp, modified_uci_list, list) {
+		list_del(&node->list);
+		free(node);
+	}
+
+	FREE(modified_uci_list);
+}
+
+
 int icwmp_asprintf(char **s, const char *format, ...)
 {
 	int size;
@@ -634,6 +674,49 @@ void icwmp_cleanmem()
 /*
  * Services Management
  */
+void icwmp_init_critical_services()
+{
+	struct blob_buf critical_bb;
+
+	memset(&critical_bb, 0, sizeof(struct blob_buf));
+	blob_buf_init(&critical_bb, 0);
+	blobmsg_add_json_from_file(&critical_bb, CRITICAL_DEF_JSON);
+
+	struct blob_attr *service = NULL, *cur = NULL;
+	int rem1 = 0, rem2 = 0;
+
+	blobmsg_for_each_attr(cur, critical_bb.head, rem1) {
+		const char *name = blobmsg_name(cur);
+
+		if ((CWMP_STRCMP(name, "cwmp") == 0) && (blobmsg_type(cur) == BLOBMSG_TYPE_ARRAY)) {
+			blobmsg_for_each_attr(service, cur, rem2) {
+				bool ret = false;
+				char *config_name = blobmsg_get_string(service);
+
+				struct cwmp_services *serv = NULL;
+				list_for_each_entry(serv, &critical_service_list, list) {
+					if (CWMP_STRCMP(config_name, serv->service) == 0) {
+						ret = true;
+						break;
+					}
+				}
+
+				if (ret == true)
+					continue;
+
+				serv = (struct cwmp_services *)malloc(sizeof(struct cwmp_services));
+				if (serv) {
+					list_add_tail(&serv->list, &critical_service_list);
+					serv->service = CWMP_STRDUP(config_name);
+				}
+			}
+			break;
+		}
+	}
+
+	blob_buf_free(&critical_bb);
+}
+
 void icwmp_free_critical_services()
 {
 	struct cwmp_services *serv = NULL, *node = NULL;
@@ -710,12 +793,16 @@ static void __apply_services(struct bbf_config *args, struct list_head *service_
 
 		CWMP_LOG(DEBUG, "Detected service: %s will be restarted", config_name);
 
-		if (CWMP_STRCMP(config_name, "cwmp") == 0) {
+		if (CWMP_STRCMP(config_name, "/etc/config/cwmp") == 0) {
 			apply_cwmp_changes(args->is_commit);
+			list_del(&iter->list);
+			FREE(iter);
 			continue;
 		}
 
 		blobmsg_add_string(&bb, NULL, config_name);
+		list_del(&iter->list);
+		FREE(iter);
 	}
 
 	blobmsg_close_array(&bb, array);
@@ -731,80 +818,15 @@ static void __apply_services(struct bbf_config *args, struct list_head *service_
 	}
 }
 
-static void _updated_services_cb(struct ubus_request *req, int type, struct blob_attr *msg)
-{
-	struct blob_attr *cur, *tb[2] = {0};
-	const struct blobmsg_policy p[2] = {
-			{ "configs", BLOBMSG_TYPE_ARRAY },
-			{ "critical_services", BLOBMSG_TYPE_ARRAY }
-	};
-	int rem = 0;
-
-	if (msg == NULL || req == NULL)
-		return;
-
-	struct list_head *service_list = (struct list_head *)req->priv;
-
-	blobmsg_parse(p, 2, tb, blobmsg_data(msg), blobmsg_len(msg));
-
-	if (!tb[0])
-		return;
-
-	blobmsg_for_each_attr(cur, tb[0], rem) {
-
-		if (blobmsg_type(cur) != BLOBMSG_TYPE_STRING)
-			continue;
-
-		char *config_name = blobmsg_get_string(cur);
-		if (CWMP_STRLEN(config_name)) {
-			add_path_list(service_list, config_name);
-		}
-	}
-
-	if (list_empty(&critical_service_list) && tb[1]) {
-		blobmsg_for_each_attr(cur, tb[1], rem) {
-			if (blobmsg_type(cur) != BLOBMSG_TYPE_STRING)
-				continue;
-
-			char *serv_name = blobmsg_get_string(cur);
-			if (CWMP_STRLEN(serv_name) == 0)
-				continue;
-
-			struct cwmp_services *serv = (struct cwmp_services *)malloc(sizeof(struct cwmp_services));
-			if (serv == NULL) {
-				CWMP_LOG(ERROR, "Failed to alloc memory for service list");
-				break;
-			}
-
-			CWMP_MEMSET(serv, 0, sizeof(struct cwmp_services));
-			serv->service = CWMP_STRDUP(serv_name);
-			INIT_LIST_HEAD(&serv->list);
-			list_add(&serv->list, &critical_service_list);
-		}
-	}
-}
-
 void icwmp_restart_services(int type, bool is_commit, bool monitor)
 {
-	struct blob_buf bb = {0};
 	struct bbf_config args = {
 			.is_commit = is_commit,
 			.monitor = monitor,
 			.type = type
 	};
-	LIST_HEAD(service_list);
 
-	memset(&bb, 0, sizeof(struct blob_buf));
-
-	blob_buf_init(&bb, 0);
-
-	blobmsg_add_string(&bb, "proto", "cwmp");
-
-	icwmp_ubus_invoke("bbf.config", "changes", bb.head, _updated_services_cb, &service_list);
-	__apply_services(&args, &service_list);
-	free_path_list(&service_list);
-
-	blob_buf_free(&bb);
+	__apply_services(&args, modified_uci_list);
 }
 
 /*

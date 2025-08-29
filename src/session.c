@@ -50,6 +50,7 @@ struct uloop_timeout retry_session_timer = { .cb = cwmp_schedule_session };
 struct uloop_timeout throttle_session_timer = { .cb = cwmp_schedule_throttle_session };
 
 unsigned int end_session_flag = 0;
+struct list_head *modified_uci_list = NULL;
 
 int create_cwmp_session_structure()
 {
@@ -81,6 +82,12 @@ int cwmp_session_init()
 	rpc_acs = cwmp_add_session_rpc_acs_head(RPC_ACS_INFORM);
 	if (rpc_acs == NULL)
 		return CWMP_GEN_ERR;
+
+	modified_uci_list = (struct list_head *)malloc(sizeof(struct list_head));
+	if (modified_uci_list == NULL)
+		return CWMP_GEN_ERR;
+
+	INIT_LIST_HEAD(modified_uci_list);
 
 	cwmp_ctx.session->rpc_cpe = NULL;
 
@@ -709,6 +716,8 @@ int run_session_end_func(void)
 
 	reinit_cwmp_periodic_session_feature();
 	reinit_heartbeat_procedures();
+	// clear modified uci list
+	cwmp_free_modified_uci_list();
 
 	if (end_session_flag & END_SESSION_NSLOOKUP_DIAGNOSTIC) {
 		CWMP_LOG(INFO, "Executing nslookupdiagnostic: end session request");
@@ -826,6 +835,7 @@ int run_session_end_func(void)
 	}
 
 	INIT_LIST_HEAD(&intf_reset_list);
+
 	memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 	end_session_flag = 0;
 

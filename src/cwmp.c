@@ -347,6 +347,8 @@ int main(int argc, char **argv)
 		return error;
 	}
 
+	icwmp_init_critical_services();
+
 	trigger_cwmp_session_timer();
 
 	intiate_heartbeat_procedures();
