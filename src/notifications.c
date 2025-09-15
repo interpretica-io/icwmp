@@ -799,8 +799,6 @@ void sotfware_version_value_change(struct transfer_complete *p)
 void periodic_check_notifiy(struct uloop_timeout *timeout  __attribute__((unused)))
 {
 	int is_notify = 0;
-	if (cwmp_stop)
-		return;
 
 	/* If ConnectionRequestURL is empty then reschedule the timer after 5 second for
 	 * maximum of 3 times to check the upstream connection is stable, before enqueing

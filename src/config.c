@@ -88,13 +88,10 @@ void cwmp_config_load()
 
 	global_conf_init();
 
-	if (cwmp_stop == true)
-		return;
-
 	cwmp_ctx.net.ipv6_status = is_ipv6_enabled();
 	error = icwmp_check_http_connection();
 
-	while (error != CWMP_OK && cwmp_stop != true) {
+	while (error != CWMP_OK) {
 		CWMP_LOG(DEBUG, "Init: failed to check http connection");
 		sleep(UCI_OPTION_READ_INTERVAL);
 		global_conf_init();

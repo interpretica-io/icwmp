@@ -127,7 +127,7 @@ int cwmp_schedule_rpc()
 	struct list_head *ilist;
 	struct rpc *rpc_acs;
 
-	if (icwmp_http_client_init() || cwmp_stop) {
+	if (icwmp_http_client_init()) {
 		CWMP_LOG(INFO, "Initializing http client failed");
 		goto retry;
 	}
@@ -140,22 +140,22 @@ int cwmp_schedule_rpc()
 				cwmp_session_rpc_destructor(rpc_acs);
 				continue;
 			}
-			if (!rpc_acs->type || cwmp_stop)
+			if (!rpc_acs->type)
 				goto retry;
 
 			CWMP_LOG(INFO, "Preparing the %s RPC message to send to the ACS", rpc_acs_methods[rpc_acs->type].name);
-			if (rpc_acs_methods[rpc_acs->type].prepare_message(rpc_acs) || cwmp_stop)
+			if (rpc_acs_methods[rpc_acs->type].prepare_message(rpc_acs))
 				goto retry;
 
-			if (xml_set_cwmp_id() || cwmp_stop)
+			if (xml_set_cwmp_id())
 				goto retry;
 
 			CWMP_LOG(INFO, "Send the %s RPC message to the ACS", rpc_acs_methods[rpc_acs->type].name);
-			if (xml_send_message(rpc_acs) || cwmp_stop)
+			if (xml_send_message(rpc_acs))
 				goto retry;
 
 			CWMP_LOG(INFO, "Get the %sResponse message from the ACS", rpc_acs_methods[rpc_acs->type].name);
-			if (rpc_acs_methods[rpc_acs->type].parse_response || cwmp_stop)
+			if (rpc_acs_methods[rpc_acs->type].parse_response)
 				if (rpc_acs_methods[rpc_acs->type].parse_response(rpc_acs))
 					goto retry;
 
@@ -165,37 +165,37 @@ int cwmp_schedule_rpc()
 			cwmp_session_rpc_destructor(rpc_acs);
 			MXML_DELETE(cwmp_ctx.session->tree_in);
 			MXML_DELETE(cwmp_ctx.session->tree_out);
-			if (cwmp_ctx.session->hold_request || cwmp_stop)
+			if (cwmp_ctx.session->hold_request)
 				break;
 		}
 
 		CWMP_LOG(INFO, "Send empty message to the ACS");
-		if (xml_send_message(NULL) || cwmp_stop)
+		if (xml_send_message(NULL))
 			goto retry;
-		if (!cwmp_ctx.session->tree_in || cwmp_stop)
+		if (!cwmp_ctx.session->tree_in)
 			goto next;
 
 		CWMP_LOG(INFO, "Receive request from the ACS");
-		if (xml_handle_message() || cwmp_stop)
+		if (xml_handle_message())
 			goto retry;
 
 		while (cwmp_ctx.session->rpc_cpe) {
 			CWMP_LOG(INFO, "Preparing the %s%s message", rpc_cpe_methods[cwmp_ctx.session->rpc_cpe->type].name, (cwmp_ctx.session->rpc_cpe->type != RPC_CPE_FAULT) ? "Response" : "");
-			if (cwmp_rpc_cpe_handle_message(cwmp_ctx.session->rpc_cpe) || cwmp_stop)
+			if (cwmp_rpc_cpe_handle_message(cwmp_ctx.session->rpc_cpe))
 				goto retry;
 			MXML_DELETE(cwmp_ctx.session->tree_in);
 
 			CWMP_LOG(INFO, "Send the %s%s message to the ACS", rpc_cpe_methods[cwmp_ctx.session->rpc_cpe->type].name, (cwmp_ctx.session->rpc_cpe->type != RPC_CPE_FAULT) ? "Response" : "");
-			if (xml_send_message(cwmp_ctx.session->rpc_cpe) || cwmp_stop)
+			if (xml_send_message(cwmp_ctx.session->rpc_cpe))
 				goto retry;
 			MXML_DELETE(cwmp_ctx.session->tree_out);
 			FREE(cwmp_ctx.session->rpc_cpe);
 
-			if (!cwmp_ctx.session->tree_in || cwmp_stop)
+			if (!cwmp_ctx.session->tree_in)
 				break;
 
 			CWMP_LOG(INFO, "Receive request from the ACS");
-			if (xml_handle_message() || cwmp_stop)
+			if (xml_handle_message())
 				goto retry;
 		}
 
@@ -368,14 +368,12 @@ void start_cwmp_session(void)
 	}
 
 	if (is_ipv6_status_changed()) {
-		if (icwmp_check_http_connection() != CWMP_OK || cwmp_stop) {
+		if (icwmp_check_http_connection() != CWMP_OK) {
 			CWMP_LOG(INFO, "Failed to check http connection");
-			if (!cwmp_stop) {
-				/* clear inform and getrpc method from rpc list.
-				 * These will be added in next session init */
-				remove_inform_getrpc();
-				schedule_session_retry();
-			}
+			/* clear inform and getrpc method from rpc list.
+			 * These will be added in next session init */
+			remove_inform_getrpc();
+			schedule_session_retry();
 			return;
 		}
 	}
@@ -423,15 +421,6 @@ void start_cwmp_session(void)
 	 * End session
 	 */
 	CWMP_LOG(INFO, "End session");
-
-	if (cwmp_stop) {
-		cwmp_remove_all_session_events();
-		run_session_end_func();
-		rpc_exit();
-		icwmp_cleanmem();
-
-		return;
-	}
 
 	if (cwmp_ctx.session->error == CWMP_RETRY_SESSION && (!list_empty(&(cwmp_ctx.session->events)) || (list_empty(&(cwmp_ctx.session->events)) && cwmp_ctx.cwmp_cr_event == 0))) { //CWMP Retry session
 		// clear inform and getrpc method from rpc list. These will be added in next session init

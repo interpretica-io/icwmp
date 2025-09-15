@@ -214,9 +214,6 @@ static int cwmp_init(void)
 	cwmp_ctx.prev_heartbeat_interval = cwmp_ctx.conf.heartbeat_interval;
 	cwmp_ctx.prev_heartbeat_time = cwmp_ctx.conf.heart_time;
 
-	if (cwmp_stop == true)
-		return CWMP_GEN_ERR;
-
 	set_cpe_port_conf(cwmp_ctx.conf.connection_request_port);
 	cwmp_get_deviceid();
 

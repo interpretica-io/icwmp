@@ -745,6 +745,9 @@ void icwmp_http_server_listen(void)
 			CWMP_LOG(ERROR, "Could not accept connections for Connection Request!");
 			shutdown(cwmp_ctx.cr_socket_desc, SHUT_RDWR);
 			icwmp_http_server_init();
+			if (cwmp_stop)
+				return;
+
 			listen(cwmp_ctx.cr_socket_desc, 5);
 			cr_request = 0;
 			restrict_start_time = 0;
