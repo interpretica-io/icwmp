@@ -368,6 +368,64 @@ bool cwmp_apply_web_content(char *filepath)
 	return status;
 }
 
+// Apply opconf
+static void ubus_get_opconf_status(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
+{
+	if (msg == NULL) {
+		CWMP_LOG(ERROR, "received msg is null");
+		return;
+	}
+
+	char **status = (char **)req->priv;
+	if (status == NULL)
+		return;
+
+	const struct blobmsg_policy p[1] = { { "Result", BLOBMSG_TYPE_STRING } };
+	struct blob_attr *tb[1] = { NULL };
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+	if (tb[0] == NULL) {
+		CWMP_LOG(ERROR, "result not exists in received msg");
+		return;
+	}
+
+	*status = strdup(blobmsg_get_string(tb[0]));
+}
+
+bool valid_opconf_file_name(char *download_file_name)
+{
+	char pattern[64] = {0};
+
+	snprintf(pattern, sizeof(pattern), "^opconf[^/]*\\.(json|tar\\.gz)$");
+
+	return match_reg_exp(pattern, download_file_name);
+}
+
+int cwmp_apply_opconf(char *filepath)
+{
+	char file_url[520];
+	char *status = NULL;
+
+	if (CWMP_STRLEN(filepath) == 0)
+		return CWMP_GEN_ERR;
+
+	snprintf(file_url, sizeof(file_url), "file://%s", filepath);
+
+	struct blob_buf b = {0};
+	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+
+	blobmsg_add_string(&b, "url", file_url);
+
+	int err = icwmp_ubus_invoke("opconf", "install", b.head, ubus_get_opconf_status, &status);
+	if (CWMP_STRCMP(status, "OK") != 0)
+		err = -1;
+
+	blob_buf_free(&b);
+	FREE(status);
+
+	return err;
+}
+
 void fw_upgrade_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
 {
 	char **fault = (char **)req->priv;
@@ -619,11 +677,17 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			char file_path[512];
 
 			snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
-			if (strstr(download_file_name, ".uci.conf") != NULL) {
+
+			if (CWMP_STRSTR(download_file_name, ".uci.conf") != NULL ||
+			    CWMP_STRSTR(pdownload->target_file_name, ".uci.conf") != NULL) {
 				err = import_uci_package(NULL, file_path);
+			} else if (valid_opconf_file_name(download_file_name) ||
+				   CWMP_STRCMP(pdownload->target_file_name, "opconf.json") == 0) {
+				err = cwmp_apply_opconf(file_path);
 			} else {
 				err = import_uci_package(download_file_name, file_path);
 			}
+
 			remove(file_path);
 		} else {
 			err = import_uci_package("vendor_conf_file", VENDOR_CONFIG_FILE);

@@ -1937,10 +1937,11 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 	download_xml_attrs.delay_seconds = (long int*)&download_delay;
 	download_xml_attrs.file_type = &download->file_type;
 	download_xml_attrs.file_size = &download->file_size;
+	download_xml_attrs.target_file_name = &download->target_file_name;
 
-	struct xml_tag_validation download_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}, {"DelaySeconds", VALIDATE_UNINT, 0, 0}};
+	struct xml_tag_validation download_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}, {"TargetFileName", VALIDATE_STR_SIZE, 0, 256}, {"DelaySeconds", VALIDATE_UNINT, 0, 0}};
 	download_xml_attrs.validations = download_validation;
-	download_xml_attrs.nbre_validations = 7;
+	download_xml_attrs.nbre_validations = 8;
 
 	error = load_xml_node_data(SOAP_REQ_DOWNLOAD, n, &download_xml_attrs);
 
@@ -2080,10 +2081,11 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	sched_download_xml_attrs.password = &schedule_download->password;
 	sched_download_xml_attrs.file_type = &schedule_download->file_type;
 	sched_download_xml_attrs.file_size = &schedule_download->file_size;
+	sched_download_xml_attrs.target_file_name = &schedule_download->target_file_name;
 
-	struct xml_tag_validation scheddownload_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}};
+	struct xml_tag_validation scheddownload_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}, {"TargetFileName", VALIDATE_STR_SIZE, 0, 256}};
 	sched_download_xml_attrs.validations = scheddownload_validation;
-	sched_download_xml_attrs.nbre_validations = 6;
+	sched_download_xml_attrs.nbre_validations = 7;
 
 	LIST_HEAD(time_window_intervals);
 	sched_download_xml_attrs.data_list = &time_window_intervals;

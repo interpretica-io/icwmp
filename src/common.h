@@ -498,6 +498,7 @@ typedef struct download {
 	char *url;
 	char *username;
 	char *password;
+	char *target_file_name;
 	struct timewindow timewindowstruct[2];
 } download;
 
