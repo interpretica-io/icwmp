@@ -357,6 +357,7 @@ static int set_management_server_url(char *refparam, struct dmctx *ctx, void *da
 			break;
 		case VALUESET:
 			dmuci_set_value("cwmp", "acs", "dhcp_discovery", "disable");
+			dmuci_set_value("cwmp", "acs", "dhcp_url", "");
 			dmuci_set_value("cwmp", "acs", "url", value);
 			break;
 	}

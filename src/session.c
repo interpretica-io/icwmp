@@ -158,18 +158,6 @@ int cwmp_schedule_rpc()
 			if (rpc_acs_methods[rpc_acs->type].parse_response) {
 				if (rpc_acs_methods[rpc_acs->type].parse_response(rpc_acs))
 					goto retry;
-
-				if (rpc_acs->type == RPC_ACS_INFORM) {
-					/* Inform response received from ACS and parsed successfully
-					 * now disable DHCP discovery and set url */
-					if (cwmp_ctx.conf.dhcp_discovery == true)
-						set_uci_path_value(NULL, "cwmp.acs.dhcp_discovery", "0");
-
-					char cur_url[BUF_SIZE_2048] = {0};
-					get_uci_path_value(NULL, "cwmp.acs.url", cur_url, BUF_SIZE_2048);
-					if (CWMP_STRCMP(cwmp_ctx.conf.acs_url, cur_url) != 0)
-						set_uci_path_value(NULL, "cwmp.acs.url", cwmp_ctx.conf.acs_url);
-				}
 			}
 
 			ilist = ilist->prev;
