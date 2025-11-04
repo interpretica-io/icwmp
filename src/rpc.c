@@ -41,7 +41,6 @@ static int cwmp_handle_rpc_cpe_reboot(struct rpc *rpc);
 static int cwmp_handle_rpc_cpe_download(struct rpc *rpc);
 static int cwmp_handle_rpc_cpe_upload(struct rpc *rpc);
 static int cwmp_handle_rpc_cpe_factory_reset(struct rpc *rpc);
-static int cwmp_handle_rpc_cpe_x_factory_reset_soft(struct rpc *rpc);
 static int cancel_transfer(char *key);
 static int cwmp_handle_rpc_cpe_cancel_transfer(struct rpc *rpc);
 static int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc);
@@ -79,7 +78,6 @@ const struct rpc_cpe_method rpc_cpe_methods[] = {
 #ifdef ICWMP_ENABLE_SMM_SUPPORT
 		[RPC_CPE_CHANGE_DU_STATE] = { "ChangeDUState", cwmp_handle_rpc_cpe_change_du_state, AMD_3 },
 #endif
-		[RPC_CPE_X_FACTORY_RESET_SOFT] = { "X_FactoryResetSoft", cwmp_handle_rpc_cpe_x_factory_reset_soft, AMD_1 },
 		[RPC_CPE_FAULT] = { "Fault", cwmp_handle_rpc_cpe_fault, AMD_1 }
 };
 
@@ -1559,31 +1557,6 @@ int cwmp_handle_rpc_cpe_factory_reset(struct rpc *rpc)
 
 fault:
 	if (cwmp_create_fault_message(rpc, FAULT_CPE_INTERNAL_ERROR, err_msg))
-		goto error;
-	return 0;
-
-error:
-	return -1;
-}
-
-/*
- * [RPC CPE]: X_FactoryResetSoft
- */
-int cwmp_handle_rpc_cpe_x_factory_reset_soft(struct rpc *rpc)
-{
-	mxml_node_t *b;
-
-	b = build_top_body_soap_response(cwmp_ctx.session->tree_out, "X_FactoryResetSoft");
-
-	if (!b)
-		goto fault;
-
-	cwmp_set_end_session(END_SESSION_X_FACTORY_RESET_SOFT);
-
-	return 0;
-
-fault:
-	if (cwmp_create_fault_message(rpc, FAULT_CPE_INTERNAL_ERROR, ""))
 		goto error;
 	return 0;
 

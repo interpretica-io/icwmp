@@ -302,27 +302,6 @@ void ubus_get_bank_status_callback(struct ubus_request *req, int type __attribut
 }
 
 /*
- * Apply the new firmware
- */
-int cwmp_apply_firmware()
-{
-	int e;
-	struct blob_buf b = { 0 };
-	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
-	blob_buf_init(&b, 0);
-	blobmsg_add_u8(&b, "keep", cwmp_ctx.conf.fw_upgrade_keep_settings);
-
-	CWMP_LOG(INFO, "Apply downloaded image ...");
-	e = icwmp_ubus_invoke("rpc-sys", "upgrade_start", b.head, NULL, NULL);
-	if (e != 0) {
-		CWMP_LOG(INFO, "rpc-sys upgrade_start ubus method failed: Ubus err code: %d", e);
-	}
-
-	blob_buf_free(&b);
-	return e;
-}
-
-/*
  * Apply the web content
  */
 static void ubus_get_download_status(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
@@ -463,11 +442,14 @@ void fw_upgrade_callback(struct ubus_request *req, int type __attribute__((unuse
 	}
 }
 
-int cwmp_apply_multiple_firmware()
+static int cwmp_apply_multiple_firmware(bool auto_activate)
 {
 	char *fault_code = NULL;
 	int e;
+	struct blob_buf b = { 0 };
 	int bank_id = get_available_bank_id();
+	char buffer[32] = {0};
+
 	if (bank_id <= 0)
 		return -1;
 
@@ -475,17 +457,32 @@ int cwmp_apply_multiple_firmware()
 	snprintf(path, sizeof(path), "Device.DeviceInfo.FirmwareImage.%d.Download()", bank_id);
 	snprintf(url, sizeof(url), "file://%s", FIRMWARE_UPGRADE_IMAGE);
 
-	struct blob_buf b = { 0 };
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
+
 	bb_add_string(&b, "path", path);
 	void *tbl = blobmsg_open_table(&b, "input");
 	bb_add_string(&b, "URL", url);
+	blobmsg_add_u8(&b, "AutoActivate", auto_activate);
+
+	if (cwmp_ctx.conf.cpe_keep_config != -1) {
+		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepConfig");
+		blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_config);
+	}
+
+	if (cwmp_ctx.conf.cpe_keep_opconf != -1) {
+		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepOpConf");
+		blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_opconf);
+	}
+
+	if (strlen(cwmp_ctx.conf.cpe_config_scope) != 0) {
+		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "ConfigScope");
+		bb_add_string(&b, buffer, cwmp_ctx.conf.cpe_config_scope);
+	}
+
 	blobmsg_close_table(&b, tbl);
 
 	e = icwmp_ubus_invoke_timeout(BBFDM_OBJECT_NAME, "operate", b.head, fw_upgrade_callback, &fault_code, 120000);
-	blob_buf_free(&b);
-
 	if (e != 0 || CWMP_STRLEN(fault_code) != 0) {
 		CWMP_LOG(INFO, "fwbank upgrade ubus method failed: Ubus err code: %d, fault code: %s", e, fault_code ? fault_code : "");
 		FREE(fault_code);
@@ -494,6 +491,7 @@ int cwmp_apply_multiple_firmware()
 
 	//set /var/state 'switch_bank' option
 	set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.switch_bank", "1");
+	blob_buf_free(&b);
 
 	return CWMP_OK;
 }
@@ -644,11 +642,12 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 	bkp_session_save();
 	if (CWMP_STRCMP(pdownload->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) == 0) {
 		set_uci_path_value(NULL, "cwmp.cpe.exec_download", "1");
-		if (cwmp_apply_firmware() != 0) {
+		if (cwmp_apply_multiple_firmware(true) != 0) {
 			error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
 			snprintf(err_msg, sizeof(err_msg), "Failed in applying the downloaded firmware image, may be corrupted file");
 		}
 
+		cwmp_reboot("FirmwareUpgrade");
 		if (error == FAULT_CPE_NO_FAULT) {
 			sleep(70);
 			error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
@@ -711,7 +710,7 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 		error = FAULT_CPE_NO_FAULT;
 
 	} else if (CWMP_STRCMP(pdownload->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE) == 0) {
-		int err = cwmp_apply_multiple_firmware();
+		int err = cwmp_apply_multiple_firmware(false);
 		if (err == CWMP_OK)
 			error = FAULT_CPE_NO_FAULT;
 		else {

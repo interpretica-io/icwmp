@@ -821,12 +821,6 @@ int run_session_end_func(void)
 		exit(EXIT_SUCCESS);
 	}
 
-	if (end_session_flag & END_SESSION_X_FACTORY_RESET_SOFT) {
-		CWMP_LOG(INFO, "Executing factory reset soft: end session request");
-		cwmp_factory_reset();
-		exit(EXIT_SUCCESS);
-	}
-
 	// check if any interface reset request exists then take action
 	intf_reset_node *iter = NULL, *node = NULL;
 	list_for_each_entry_safe(iter, node, &intf_reset_list, list) {

@@ -370,11 +370,25 @@
           "description": "If set to 1, it forces the connectivity over v4 IP address."
         },
         {
-          "name": "fw_upgrade_keep_settings",
+          "name": "KeepConfig",
           "type": "boolean",
           "required": "no",
           "default": "1",
-          "description": "If set to **1**, icwmp will keep the uci setting while doing firmware upgrade using Download RPC with '1 Firmware Upgrade Image'."
+          "description": "This values passes to opconf for handling config, check opconf documentation"
+        },
+        {
+          "name": "KeepOpConf",
+          "type": "boolean",
+          "required": "no",
+          "default": "1",
+          "description": "This values passes to opconf for handling config, check opconf documentation"
+        },
+        {
+          "name": "ConfigScope",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "This values passes to opconf for handling config, check opconf documentation"
         },
         {
           "name": "disable_datatype_check",

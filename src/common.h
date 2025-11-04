@@ -150,13 +150,15 @@ typedef struct config {
 	int cr_timeout;
 	int clock_sync_timeout;
 	bool force_ipv4;
-	bool fw_upgrade_keep_settings;
+	int cpe_keep_config;
+	int cpe_keep_opconf;
 	bool cpe_disable_datatype_check;
 
 	bool lwn_enable;
 	int lwn_port;
 	char lwn_hostname[BUF_SIZE_256];
 
+	char cpe_config_scope[BUF_SIZE_32];
 	char acs_url[BUF_SIZE_2048];
 	char acs_userid[BUF_SIZE_256];
 	char acs_passwd[BUF_SIZE_256];

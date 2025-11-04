@@ -951,7 +951,7 @@
                   </tr>
                   <tr>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">fw_upgrade_keep_settings</div>
+                      <div class="td_row_odd">KeepConfig</div>
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">boolean</div>
@@ -963,7 +963,41 @@
                       <div class="td_row_odd">1</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">If set to **1**, icwmp will keep the uci setting while doing firmware upgrade using Download RPC with '1 Firmware Upgrade Image'.</div>
+                      <div class="td_row_odd">This values passes to opconf for handling config, check opconf documentation</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">KeepOpConf</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">boolean</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">1</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">This values passes to opconf for handling config, check opconf documentation</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">ConfigScope</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">string</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">no</div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd"></div>
+                    </td>
+                    <td class="td_row_odd">
+                      <div class="td_row_odd">This values passes to opconf for handling config, check opconf documentation</div>
                     </td>
                   </tr>
                   <tr>
