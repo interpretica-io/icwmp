@@ -34,6 +34,7 @@
 #include "cwmp_du_state.h"
 #include "cwmp_http.h"
 #include "uci_utils.h"
+#include "ubus_utils.h"
 
 static struct rpc *cwmp_add_session_rpc_acs_head(int type);
 static int cwmp_session_rpc_destructor(struct rpc *rpc);
@@ -407,6 +408,9 @@ void start_cwmp_session(void)
 
 	CWMP_LOG(INFO, "Start session");
 
+	// Send session start event
+	icwmp_ubus_send_event("icwmp.session", "{\"status\":\"start\"}");
+
 	get_uci_path_value(NULL, "cwmp.cpe.exec_download", exec_download, BUF_SIZE_256);
 	if (CWMP_STRCMP(exec_download, "1") == 0) {
 		CWMP_LOG(INFO, "Firmware downloaded and applied successfully");
@@ -688,6 +692,9 @@ void cwmp_clear_end_session(unsigned int flag)
 int run_session_end_func(void)
 {
 	CWMP_LOG(INFO, "Handling end session with: (%u)", end_session_flag);
+
+	// Send session end event
+	icwmp_ubus_send_event("icwmp.session", "{\"status\":\"end\"}");
 
 	if (end_session_flag & END_SESSION_RESTART_SERVICES) {
 		CWMP_LOG(INFO, "Restart modified services");

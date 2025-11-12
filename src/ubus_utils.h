@@ -12,11 +12,13 @@
 #define __ICWMP_UBUS_UTILS_H__
 
 #include <libubus.h>
+#include <libubox/blobmsg_json.h>
 #include "common.h"
 
 typedef void (*icwmp_ubus_cb)(struct ubus_request *req, int type, struct blob_attr *msg);
 typedef void (*icwmp_ubus_async_cb)(struct ubus_request *req, int ret);
 void bb_add_string(struct blob_buf *bb, const char *name, const char *value);
+void icwmp_ubus_send_event(const char *event, const char *data);
 int icwmp_ubus_invoke(const char *obj, const char *method, struct blob_attr *msg,
 		      icwmp_ubus_cb icwmp_callback, void *callback_arg);
 int icwmp_ubus_invoke_timeout(const char *obj, const char *method, struct blob_attr *msg,

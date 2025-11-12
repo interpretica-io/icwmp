@@ -458,6 +458,37 @@ void icwmp_uloop_ubus_exit()
 	}
 }
 
+void icwmp_ubus_send_event(const char *event, const char *data)
+{
+	if (CWMP_STRLEN(event) == 0) {
+		CWMP_LOG(ERROR, "No event name found");
+		return;
+	}
+
+	if (ubus_ctx == NULL) {
+		CWMP_LOG(ERROR, "Failed to connect with ubus err: %d", errno);
+		return;
+	}
+
+	struct blob_buf b = {0};
+	blob_buf_init(&b, 0);
+
+	if (CWMP_STRLEN(data)) {
+		if (blobmsg_add_json_from_string(&b, data) != true) {
+			CWMP_LOG(ERROR, "Failed to parse event data: %s", data);
+			blob_buf_free(&b);
+			return;
+		}
+	}
+
+	if (ubus_send_event(ubus_ctx, event, b.head) != UBUS_STATUS_OK) {
+		CWMP_LOG(ERROR, "Failed to send event: %s", event);
+	}
+
+	blob_buf_free(&b);
+	return;
+}
+
 int icwmp_ubus_invoke(const char *obj, const char *method, struct blob_attr *msg, icwmp_ubus_cb icwmp_callback, void *callback_arg)
 {
 	uint32_t id;
