@@ -1,5 +1,3 @@
-cmake_minimum_required(VERSION 3.0...3.5)
-
 PROJECT(libcwmpdm.so)
 
 ADD_DEFINITIONS(-Wall -Werror -Wformat -g)

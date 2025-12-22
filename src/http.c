@@ -38,7 +38,7 @@ static bool curl_glob_init = false;
 void http_set_timeout(void)
 {
 	if (curl)
-		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 1);
+		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 1L);
 }
 
 int icwmp_http_client_init()
@@ -114,8 +114,8 @@ static void http_set_security_options()
 	}
 
 	if (cwmp_ctx.conf.insecure_enable) {
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, false);
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0);
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, (long)false);
+		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
 	}
 
 	if (CWMP_STRLEN(cwmp_ctx.conf.cpe_client_cert) != 0 && file_exists(cwmp_ctx.conf.cpe_client_cert) &&
@@ -134,8 +134,8 @@ static void http_set_connection_options()
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
 	curl_easy_setopt(curl, CURLOPT_UNRESTRICTED_AUTH, 1L);
 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
-	curl_easy_setopt(curl, CURLOPT_POSTREDIR, CURL_REDIR_POST_ALL);
-	curl_easy_setopt(curl, CURLOPT_NOBODY, 0);
+	curl_easy_setopt(curl, CURLOPT_POSTREDIR, (long)CURL_REDIR_POST_ALL);
+	curl_easy_setopt(curl, CURLOPT_NOBODY, 0L);
 	curl_easy_setopt(curl, CURLOPT_IPRESOLVE, cwmp_ctx.net.ip_resolve);
 
 
@@ -259,7 +259,7 @@ static void http_set_inout_options(char *msg_out, int msg_out_len, char **msg_in
 	if (msg_out)
 		curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)msg_out_len);
 	else
-		curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, 0);
+		curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, 0L);
 
 	curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, http_get_response);
 	curl_easy_setopt(curl, CURLOPT_WRITEDATA, msg_in);
@@ -500,7 +500,8 @@ static void http_cr_new_client(int client, bool service_available)
 				 */
 				size_t avail_space = (size_t)(sizeof(data) - strlen(data));
 				if (buf_len < avail_space) {
-					strncat(data, buffer, buf_len);
+					//strncat(data, buffer, buf_len);
+					snprintf(data+strlen(data), avail_space, "%s", buffer);
 				}
 			}
 

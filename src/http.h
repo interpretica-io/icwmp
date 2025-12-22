@@ -17,7 +17,7 @@
 
 #include "common.h"
 
-#define HTTP_TIMEOUT 60
+#define HTTP_TIMEOUT 60L
 
 void http_set_timeout(void);
 
