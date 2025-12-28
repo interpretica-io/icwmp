@@ -305,6 +305,8 @@ int main(int argc, char **argv)
 		return error;
 	}
 
+	cwmp_initiate_get_DM();
+
 	if ((error = create_cwmp_temporary_files())) {
 		icwmp_free_ubus();
 		return error;

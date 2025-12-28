@@ -33,6 +33,11 @@ struct command_cb {
 	char *help;
 };
 
+struct get_result {
+	struct blob_buf bb;
+	bool service_added;
+};
+
 static const char *arr_session_status[] = {
 	[SESSION_WAITING] = "waiting",
 	[SESSION_RUNNING] = "running",
@@ -701,4 +706,66 @@ void icwmp_free_ubus()
 		ubus_free(ubus_ctx);
 		ubus_ctx = NULL;
 	}
+}
+
+static void ubus_changed_uci_cb(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
+{
+	int rem = 0;
+	struct blob_attr *cur = NULL;
+
+	if (msg == NULL || req == NULL)
+		return;
+
+	struct blob_attr *tb[1] = {0};
+	const struct blobmsg_policy p[1] = {
+		{ "modified_uci", BLOBMSG_TYPE_ARRAY }
+	};
+
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+	if (!tb[0]) {
+		return;
+	}
+
+	struct get_result *res = (struct get_result *)req->priv;
+	if (res == NULL) {
+		return;
+	}
+
+	res->service_added = false;
+
+	void *array = blobmsg_open_array(&res->bb, "services");
+	blobmsg_for_each_attr(cur, tb[0], rem) {
+		char *config_name = blobmsg_get_string(cur);
+		blobmsg_add_string(&res->bb, NULL, config_name);
+		res->service_added = true;
+	}
+	blobmsg_close_array(&res->bb, array);
+	blobmsg_add_string(&res->bb, "proto", "cwmp");
+}
+
+void cwmp_initiate_get_DM(void)
+{
+	struct blob_buf b = {0};
+	struct get_result res = {0};
+
+	CWMP_MEMSET(&res, 0, sizeof(struct get_result));
+	blob_buf_init(&res.bb, 0);
+
+	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+	bb_add_string(&b, "path", "Device.");
+
+	void *table = blobmsg_open_table(&b, "optional");
+	bb_add_string(&b, "proto", "cwmp");
+	bb_add_string(&b, "format", "raw");
+	blobmsg_close_table(&b, table);
+
+	icwmp_ubus_invoke(BBFDM_OBJECT_NAME, "get", b.head, ubus_changed_uci_cb, &res);
+	blob_buf_free(&b);
+
+	if (res.service_added) {
+		icwmp_ubus_invoke("bbf.config", "commit", res.bb.head, NULL, NULL);
+	}
+
+	blob_buf_free(&res.bb);
 }

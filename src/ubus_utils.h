@@ -34,4 +34,5 @@ void clean_interface_update(void);
 int icwmp_connect_ubus(void);
 int wait_for_bbf_object(void);
 void icwmp_free_ubus(void);
+void cwmp_initiate_get_DM(void);
 #endif /* __ICWMP_UBUS_UTILS_H__ */
