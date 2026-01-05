@@ -755,11 +755,15 @@ int cwmp_set_parameter_value(const char *parameter_name, const char *parameter_v
 			.status = true
 	};
 
-	if (param_len == 0 || parameter_name[param_len - 1] == '.' || parameter_value == NULL)
+	if (param_len == 0 || parameter_name[param_len - 1] == '.' || parameter_value == NULL) {
+		CWMP_LOG(ERROR, "Invalid inputs");
 		return FAULT_CPE_INVALID_ARGUMENTS;
+	}
 
-	if (CWMP_OK != instantiate_param_name(parameter_name, &inst_path))
+	if (CWMP_OK != instantiate_param_name(parameter_name, &inst_path)) {
+		CWMP_LOG(ERROR, "Invalid instance entry");
 		return FAULT_CPE_INVALID_ARGUMENTS;
+	}
 
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
@@ -782,7 +786,7 @@ int cwmp_set_parameter_value(const char *parameter_name, const char *parameter_v
 	}
 
 	if (set_result.status == false) {
-		CWMP_LOG(INFO, "Set parameter value of %s  with %s value is failed", parameter_name, parameter_value);
+		CWMP_LOG(ERROR, "Set parameter value of %s  with %s value is failed", parameter_name, parameter_value);
 		FREE(inst_path);
 		return FAULT_CPE_INVALID_ARGUMENTS;
 	}

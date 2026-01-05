@@ -8,11 +8,6 @@ pwd
 trap cleanup EXIT
 trap cleanup SIGINT
 
-echo "Add X_IOWRT_EU_Dropbear Object that is needed for functional test"
-DROPBEAR_OBJECT='{"parent_dm": "Device.", "object": "X_IOWRT_EU_Dropbear"}'
-jq --argjson newObj "$DROPBEAR_OBJECT" '.daemon.services += [$newObj]' "/etc/bbfdm/services/core.json" > /tmp/updated_core.json
-mv /tmp/updated_core.json /etc/bbfdm/services/core.json
-
 supervisorctl restart bbfdmd
 
 echo "Compiling icmwp"
@@ -63,11 +58,12 @@ for test in $(cat test/script/run_sequence.txt); do
 		remove_icwmp_log
 		echo "#### $test Ended with error ####" >> "$icwmp_master_log"
 		echo "#### $test Ended with error ####"
+		exit 1
 	fi
-	sleep 1
+	sleep 5
 done
 
-echo "Stop all services"
+echo "Stop icwmpd service only"
 sleep 10
 supervisorctl stop icwmpd
 

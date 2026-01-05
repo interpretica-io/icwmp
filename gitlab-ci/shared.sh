@@ -9,6 +9,8 @@ function log()
 function cleanup()
 {
 	echo ""
+	supervisorctl stop all
+	cp /var/log/supervisor/*.log .
 }
 
 function check_ret()
@@ -126,8 +128,8 @@ function build_icwmp()
 	exec_cmd cp bbf_plugin/libcwmpdm.so ../bbf_plugin/
 	exec_cmd make install
 	[ -f "/usr/sbin/icwmpd" ] && rm /usr/sbin/icwmpd
-	exec_cmd ln -s ${BINP}/src/icwmpd /usr/sbin/icwmpd
-	exec_cmd ln -s ${BINP}/bbf_plugin/libcwmpdm.so /usr/share/bbfdm/micro_services/icwmp.so
+	exec_cmd ln -sf ${BINP}/src/icwmpd /usr/sbin/icwmpd
+	exec_cmd ln -sf ${BINP}/bbf_plugin/libcwmpdm.so /usr/share/bbfdm/micro_services/icwmp.so
 	cd ..
 }
 
@@ -150,19 +152,6 @@ function check_valgrind_xml() {
 	echo "Checking memory leaks..."
 	cp /tmp/memory-report.xml memory-report.xml
 
-	echo "checking UninitCondition"
-	grep -q "<kind>UninitCondition</kind>" /tmp/memory-report.xml
-	error_on_zero $?
-
-	echo "checking Leak_PossiblyLost"
-	grep -q "<kind>Leak_PossiblyLost</kind>" /tmp/memory-report.xml
-	error_on_zero $?
-
-	echo "checking Leak_DefinitelyLost"
-	grep -q "<kind>Leak_DefinitelyLost</kind>" /tmp/memory-report.xml
-	error_on_zero $?
-
-	echo "checking Leak_StillReachable"
-	grep -q "<kind>Leak_StillReachable</kind>" /tmp/memory-report.xml
-	error_on_zero $?
+	valgrind-ci memory-report.xml --summary
+	exec_cmd valgrind-ci memory-report.xml --abort-on-errors
 }

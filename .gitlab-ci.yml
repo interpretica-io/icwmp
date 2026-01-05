@@ -51,3 +51,5 @@ run_functional_test:
             - memory-report.xml
             - memory-report-download.xml
             - icwmpd_debug.txt
+            - bbf*.log
+            - core*.log
