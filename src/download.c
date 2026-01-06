@@ -187,20 +187,31 @@ void ubus_check_image_callback(struct ubus_request *req, int type __attribute__(
 	*code = tb[0] ? blobmsg_get_u32(tb[0]) : 4;
 }
 
-int cwmp_check_image()
+int cwmp_check_image(const char *fw_path)
 {
-	int code = 0, e;
-	struct blob_buf b = { 0 };
-
-	blob_buf_init(&b, 0);
+	int code = 3;
+	char cmd[128] = {0};
 
 	CWMP_LOG(INFO, "Check downloaded image ...");
-	e = icwmp_ubus_invoke("rpc-sys", "upgrade_test", b.head, ubus_check_image_callback, &code);
-	if (e != 0) {
-		CWMP_LOG(INFO, "rpc-sys upgrade_test ubus method failed: Ubus err code: %d", e);
-		code = 5;
+
+	if (CWMP_STRLEN(fw_path) == 0) {
+		CWMP_LOG(INFO, "Firmware path is empty");
+		return code;
 	}
-	blob_buf_free(&b);
+
+	snprintf(cmd, sizeof(cmd), "sysupgrade -T %s", fw_path);
+
+	// Flawfinder: ignore
+	FILE *pp = popen(cmd, "r");
+	if (pp) {
+		int status = pclose(pp);
+		code = WEXITSTATUS(status);
+	}
+
+	if (code != 0) {
+		CWMP_LOG(INFO, "Firware verification failed with err: %d", code);
+	}
+
 	return code;
 }
 
@@ -540,7 +551,7 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 	}
 	if (CWMP_STRCMP(pdownload->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) == 0 || CWMP_STRCMP(pdownload->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE) == 0) {
 		rename(ICWMP_DOWNLOAD_FILE, FIRMWARE_UPGRADE_IMAGE);
-		int ret = cwmp_check_image();
+		int ret = cwmp_check_image(FIRMWARE_UPGRADE_IMAGE);
 
 		if (ret == 0) {
 			unsigned int file_size = get_file_size(FIRMWARE_UPGRADE_IMAGE);

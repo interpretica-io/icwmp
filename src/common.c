@@ -448,21 +448,38 @@ void set_rpc_parameter_key(const char *param_key)
  */
 void cwmp_reboot(const char *command_key)
 {
+	int code = 3;
+
 	set_rpc_parameter_key(command_key);
 
 	// Set last_reboot_cause to 'RemoteReboot' because the upcoming reboot will be initiated by CWMP Reboot RPC
 	set_uci_path_value(NULL, "sysmngr.reboots.last_reboot_cause", "RemoteReboot");
 
-	struct blob_buf b = { 0 };
-	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
-	blob_buf_init(&b, 0);
+	// Flawfinder: ignore
+	FILE *pp = popen("reboot", "r");
+	if (pp) {
+		int status = pclose(pp);
+		code = WEXITSTATUS(status);
+	}
 
-	icwmp_ubus_invoke("rpc-sys", "reboot", b.head, NULL, NULL);
+	if (code == 0) {
+		// Wait before exit to avoid getting restarted by procd
+		sleep(60);
+	}
 
-	blob_buf_free(&b);
+	code = 3;
 
-	// Wait before exit to avoid getting restarted by procd
-	sleep(300);
+	// Flawfinder: ignore
+	pp = popen("reboot -f", "r");
+	if (pp) {
+		int status = pclose(pp);
+		code = WEXITSTATUS(status);
+	}
+
+	if (code == 0) {
+		// Wait before exit to avoid getting restarted by procd
+		sleep(120);
+	}
 
 	// Set last_reboot_cause to empty because there is a problem in the system reboot
 	set_uci_path_value(NULL, "sysmngr.reboots.last_reboot_cause", "");
@@ -473,18 +490,22 @@ void cwmp_reboot(const char *command_key)
 /*
  * FactoryReset
  */
-void cwmp_factory_reset() //use the ubus rpc-sys factory
+void cwmp_factory_reset()
 {
-	struct blob_buf b = { 0 };
-	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
-	blob_buf_init(&b, 0);
+	int code = 3;
 
-	icwmp_ubus_invoke("rpc-sys", "factory", b.head, NULL, NULL);
+	// Flawfinder: ignore
+	FILE *pp = popen("defaultreset", "r");
+	if (pp) {
+		int status = pclose(pp);
+		code = WEXITSTATUS(status);
+	}
 
-	blob_buf_free(&b);
+	if (code == 0) {
+		// Wait before exit to avoid getting restarted by procd
+		sleep(300);
+	}
 
-	// Wait before exit to avoid getting restarted by procd
-	sleep(300);
 	CWMP_LOG(ERROR, "# Problem in system factory reset #");
 }
 

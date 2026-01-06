@@ -6,6 +6,8 @@ pwd
 [ -d "/opt/dev/bbfdm" ] && cd /opt/dev/bbfdm && ./gitlab-ci/setup.sh && cp -f ./gitlab-ci/bbfdm_services.conf /etc/supervisor/conf.d/ && cd -
 
 cp -rf ./test/files/* /
+cp ./test/dummy/sysupgrade /sbin/
+chmod 777 /sbin/sysupgrade
 
 echo "set ACS url in cwmp uci"
 url="http://acs:7547"
