@@ -174,12 +174,8 @@ static void wait_for_time_sync(void)
 
 static int cwmp_init(void)
 {
-	openlog("cwmp", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
-
 	cwmp_ctx.curr_delay_reboot = -1;
 	cwmp_ctx.curr_schedule_reboot = 0;
-
-	get_preinit_config();
 
 	CWMP_LOG(INFO, "STARTING ICWMP with PID :%d", getpid());
 
@@ -198,10 +194,12 @@ static int cwmp_init(void)
 			exit(EXIT_SUCCESS);
 	}
 
-	if (cwmp_ctx.pid_file)
-		fclose(cwmp_ctx.pid_file);
+	if (CWMP_OK != create_cwmp_temporary_files()) {
+		return CWMP_GEN_ERR;
+	}
 
 	CWMP_LOG(DEBUG, "Loading icwmpd configuration");
+	get_preinit_config();
 	cwmp_config_load();
 	CWMP_LOG(DEBUG, "Successfully load icwmpd configuration");
 
@@ -280,6 +278,9 @@ void cwmp_exit()
 	shutdown(cwmp_ctx.cr_socket_desc, SHUT_RDWR);
 	FREE(global_session_event);
 
+	if (cwmp_ctx.pid_file)
+		fclose(cwmp_ctx.pid_file);
+
 	/* Free all memory allocation */
 	cwmp_free();
 }
@@ -289,6 +290,7 @@ int main(int argc, char **argv)
 	int error = 0;
 
 	CWMP_MEMSET(&cwmp_ctx, 0, sizeof(struct cwmp));
+	openlog("cwmp", LOG_CONS | LOG_PID | LOG_NDELAY, LOG_LOCAL1);
 
 	error = icwmp_connect_ubus();
 	if (error)
@@ -305,17 +307,12 @@ int main(int argc, char **argv)
 		return error;
 	}
 
-	cwmp_initiate_get_DM();
-
-	if ((error = create_cwmp_temporary_files())) {
-		icwmp_free_ubus();
-		return error;
-	}
-
 	if ((error = cwmp_init())) {
 		icwmp_free_ubus();
 		return error;
 	}
+
+	cwmp_initiate_get_DM();
 
 	if ((error = cwmp_init_backup_session(NULL, ALL))) {
 		icwmp_free_ubus();
