@@ -182,6 +182,11 @@ static int cwmp_init(void)
 	/* Only One instance should run*/
 	// cppcheck-suppress cert-MSC24-C
 	cwmp_ctx.pid_file = fopen("/var/run/icwmpd.pid", "w+");
+	if (!cwmp_ctx.pid_file) {
+		CWMP_LOG(ERROR, "%s", "Could not open pid file");
+		exit(EXIT_FAILURE);
+	}
+
 	fcntl(fileno(cwmp_ctx.pid_file), F_SETFD, fcntl(fileno(cwmp_ctx.pid_file), F_GETFD) | FD_CLOEXEC);
 	int rc = flock(fileno(cwmp_ctx.pid_file), LOCK_EX | LOCK_NB);
 	if (rc) {
@@ -193,6 +198,14 @@ static int cwmp_init(void)
 		} else
 			exit(EXIT_SUCCESS);
 	}
+
+	/* Write the pid */
+	// cppcheck-suppress cert-MSC24-C
+	rewind(cwmp_ctx.pid_file);
+	ftruncate(fileno(cwmp_ctx.pid_file), 0);
+	fprintf(cwmp_ctx.pid_file, "%d\n", getpid());
+	fflush(cwmp_ctx.pid_file);
+	fsync(fileno(cwmp_ctx.pid_file));
 
 	if (CWMP_OK != create_cwmp_temporary_files()) {
 		return CWMP_GEN_ERR;
