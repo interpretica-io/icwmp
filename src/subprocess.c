@@ -117,7 +117,7 @@ int subprocess_start(task_function task_fun)
 		}
 	}
 
-	CWMP_LOG(DEBUG, "Subprocess started with PID [%d]", p);
+	CWMP_LOG(INFO, "Subprocess started with PID [%d]", p);
 	return CWMP_OK;
 }
 

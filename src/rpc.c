@@ -1950,7 +1950,7 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 
 	// Get download filetype
 	download->filetype = get_download_filetype(download->file_type);
-	CWMP_LOG(ERROR, "Failetype in download [%s], enum[%d]", download->file_type, download->filetype);
+	CWMP_LOG(DEBUG, "Failetype in download [%s], enum[%d]", download->file_type, download->filetype);
 	if (check_valid_download_filetypes(download->filetype) == false) {
 		error = FAULT_CPE_INVALID_ARGUMENTS;
 		snprintf(err_msg, sizeof(err_msg), "(%s) is an invalid file type in download request", download->file_type ? download->file_type : "");
