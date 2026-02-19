@@ -327,10 +327,13 @@ void cwmp_free_all_xml_data_list(struct list_head *list)
 
 int load_backup_event_command_key(mxml_node_t *b __attribute__((unused)), struct xml_data_struct *xml_attrs)
 {
+	const char *command_key = NULL;
+
 	mxml_node_t *c = mxmlWalkNext(b, b, MXML_DESCEND);
-	if (!c || mxmlGetType(c) != MXML_OPAQUE)
-		return FAULT_CPE_INVALID_ARGUMENTS;
-	const char *command_key = mxmlGetOpaque(c);
+	if (c && mxmlGetType(c) == MXML_OPAQUE) {
+		command_key = mxmlGetOpaque(c);
+	}
+
 	if (xml_attrs->index && *(xml_attrs->index) > -1) {
 		if (EVENT_CONST[*(xml_attrs->index)].RETRY & EVENT_RETRY_AFTER_REBOOT) {
 			xml_attrs->event_save = cwmp_add_event_container(*(xml_attrs->index), ((command_key != NULL) ? command_key : ""));

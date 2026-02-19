@@ -82,6 +82,19 @@
 #define DEFAULT_CR_TIMEOUT 5 /* In Seconds */
 #define CRITICAL_DEF_JSON "/etc/bbfdm/critical_services.json"
 
+// Session specific files
+#define CWMP_BKP_FILE "/var/run/icwmpd/icwmpd_backup_session.xml"
+#define CWMP_BKP_FILE_PERSISTENT "/etc/icwmpd/icwmpd_backup_session.xml"
+#define CWMP_BKP_FILE_OPCONF "/usr_data/userconf/keep.d/tmp/run/icwmpd/icwmpd_backup_session.xml"
+
+#define CWMP_DM_NOTIFY "/var/run/icwmpd/dm_enabled_notify"
+#define CWMP_DM_NOTIFY_MARKER "/var/run/icwmpd/icwmpd_notify_import_marker"
+
+#define CWMP_DM_NOTIFY_PERSISTENT "/etc/icwmpd/dm_enabled_notify"
+#define CWMP_DM_NOTIFY_MARKER_PERSISTENT "/etc/icwmpd/icwmpd_notify_import_marker"
+
+#define CWMP_BOOT_MARKER "/etc/icwmpd/icwmpd_boot_marker"
+
 #define foreach_elt_in_strlist(elt, str, delim) \
         char *tmpchr; \
         char buffer_str[strlen(str) + 1]; \
@@ -341,7 +354,6 @@ enum rpc_cpe_methods_idx {
 	RPC_CPE_CHANGE_DU_STATE,
 #endif
 	RPC_CPE_CANCEL_TRANSFER,
-	RPC_CPE_X_FACTORY_RESET_SOFT,
 	RPC_CPE_FAULT,
 	__RPC_CPE_MAX
 };
@@ -452,6 +464,21 @@ enum client_server_faults {
 	FAULT_CPE_TYPE_SERVER
 };
 
+enum download_filetypes {
+	DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE = 1,
+	DOWNLOAD_FILETYPE_WEB_CONTENT = 2,
+	DOWNLOAD_FILETYPE_VENDOR_CONFIG = 3,
+	DOWNLOAD_FILETYPE_TONE_FILE = 4,
+	DOWNLOAD_FILETYPE_RINGER = 5,
+	DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE = 6,
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+	DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF = 7,
+	DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF = 8,
+	DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF = 9,
+#endif
+	__MAX_DOWNLOAD_FILETYPE
+};
+
 struct rpc_cpe_method {
 	const char *name;
 	int (*handler)(struct rpc *rpc);
@@ -494,6 +521,7 @@ typedef struct download {
 	struct uloop_timeout handler_timer;
 	time_t scheduled_time;
 	unsigned int file_size;
+	enum download_filetypes filetype;
 	int id;
 	char *command_key;
 	char *file_type;
@@ -636,6 +664,7 @@ typedef struct {
 	char path[1024];
 } path_list_t;
 
+extern const char *g_download_file_types[__MAX_DOWNLOAD_FILETYPE];
 extern struct cwmp cwmp_ctx;
 extern unsigned int flashsize;
 extern struct FAULT_CPE FAULT_CPE_ARRAY[];
@@ -661,7 +690,6 @@ unsigned int get_file_size(const char *file_name);
 int cwmp_check_image();
 int cwmp_apply_firmware();
 bool cwmp_apply_web_content(char *filepath);
-int copy(const char *from, const char *to);
 int cwmp_get_fault_code(int fault_code);
 int cwmp_get_fault_code_by_string(char *fault_code);
 void *icwmp_malloc(size_t size);
@@ -677,7 +705,7 @@ bool icwmp_validate_boolean_value(char *arg);
 bool icwmp_validate_unsignedint(char *arg);
 bool icwmp_validate_int_in_range(const char *arg, int min, int max);
 char *string_to_hex(const unsigned char *str, size_t size);
-int copy_file(char *source_file, char *target_file);
+int copy_file(const char *source_file, const char *target_file);
 int icwmp_check_http_connection(void);
 bool is_ipv6_enabled(void);
 bool is_ipv6_status_changed(void);
@@ -716,4 +744,5 @@ void apply_allowed_cr_ip_port(void);
 int get_random_cpe_port(void);
 void cwmp_add_modified_uci_list(const char *config_file);
 void cwmp_free_modified_uci_list(void);
+int run_cmd(const char *cmd, char *output, size_t out_len);
 #endif

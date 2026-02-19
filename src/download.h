@@ -20,13 +20,6 @@
 #define WEB_CONTENT_FILE "/tmp/web_content.ipk"
 #define VENDOR_CONFIG_FILE "/tmp/vendor_conf_file"
 
-#define FIRMWARE_UPGRADE_IMAGE_FILE_TYPE "1 Firmware Upgrade Image"
-#define WEB_CONTENT_FILE_TYPE "2 Web Content"
-#define VENDOR_CONFIG_FILE_TYPE "3 Vendor Configuration File"
-#define TONE_FILE_TYPE "4 Tone File"
-#define RINGER_FILE_TYPE "5 Ringer File"
-#define STORED_FIRMWARE_IMAGE_FILE_TYPE "6 Stored Firmware Image"
-
 #define MAX_DOWNLOAD_QUEUE 10
 
 extern struct list_head list_download;
@@ -44,4 +37,5 @@ void cwmp_start_download(struct uloop_timeout *timeout);
 void apply_downloads();
 void apply_schedule_downloads();
 void cwmp_start_schedule_download(struct uloop_timeout *timeout);
+enum download_filetypes get_download_filetype(const char *file_type);
 #endif

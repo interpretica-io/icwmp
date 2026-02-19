@@ -743,7 +743,10 @@ void icwmp_http_server_listen(void)
 
 		int client_sock = accept(cwmp_ctx.cr_socket_desc, (struct sockaddr *)&client, (socklen_t *)&c);
 		if (client_sock < 0) {
-			CWMP_LOG(ERROR, "Could not accept connections for Connection Request!");
+			if (errno == EINTR)
+				continue;
+
+			CWMP_LOG(ERROR, "# Accept failure sock[%d], err [%s]", client_sock, strerror(errno));
 			shutdown(cwmp_ctx.cr_socket_desc, SHUT_RDWR);
 			icwmp_http_server_init();
 			if (cwmp_stop)

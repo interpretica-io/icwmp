@@ -71,15 +71,15 @@ int subprocess_start(task_function task_fun)
 
 	pid_t p;
 
-    if (pipe(pipefd1) == -1) {
-            CWMP_LOG(ERROR, "pipefd1 failed\n");
-            return CWMP_GEN_ERR;
-    }
+	if (pipe(pipefd1) == -1) {
+		CWMP_LOG(ERROR, "pipefd1 failed\n");
+		return CWMP_GEN_ERR;
+	}
 
-    if (pipe(pipefd2) == -1) {
-        CWMP_LOG(ERROR, "pipefd2 failed\n");
-        return CWMP_GEN_ERR;
-    }
+	if (pipe(pipefd2) == -1) {
+		CWMP_LOG(ERROR, "pipefd2 failed\n");
+		return CWMP_GEN_ERR;
+	}
 
 	p = fork();
 	if (p == 0) {
@@ -116,7 +116,9 @@ int subprocess_start(task_function task_fun)
 			}
 		}
 	}
-    return CWMP_OK;
+
+	CWMP_LOG(DEBUG, "Subprocess started with PID [%d]", p);
+	return CWMP_OK;
 }
 
 char *execute_task_in_subprocess(const char *task)

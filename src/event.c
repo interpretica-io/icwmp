@@ -115,10 +115,19 @@ int event_remove_noretry_event_container()
 static int cwmp_root_cause_event_bootstrap(void)
 {
 	char *acsurl = NULL;
+	bool force_event = false;
+
+	if (file_exists(CWMP_BOOT_MARKER) == true) {
+		CWMP_LOG(DEBUG, "Skipping '0 BOOTSTRAP', boot marker %s exists", CWMP_BOOT_MARKER);
+		return CWMP_OK;
+	} else {
+		// Force '0 Bootstrap', in case of marker not present, usually the case with noconf upgrade
+		force_event = true;
+	}
 
 	cwmp_load_saved_session(&acsurl, ACS);
 
-	if (acsurl == NULL || CWMP_STRCMP(cwmp_ctx.conf.acs_url, acsurl) != 0) {
+	if (acsurl == NULL || (CWMP_STRCMP(cwmp_ctx.conf.acs_url, acsurl) != 0) || (force_event == true)) {
 		struct event_container *event_container;
 		event_container = cwmp_add_event_container(EVENT_IDX_0BOOTSTRAP, "");
 		if (event_container == NULL) {

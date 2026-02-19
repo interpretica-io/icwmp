@@ -94,6 +94,20 @@ struct FAULT_CPE FAULT_CPE_ARRAY[] = {
 	[FAULT_CPE_INVALID_UPDATE_VERSION_EXIST] = { "9031", FAULT_9032, FAULT_CPE_TYPE_SERVER, "Invalid deployment unit Update: Version already exist" }
 };
 
+const char *g_download_file_types[__MAX_DOWNLOAD_FILETYPE] = {
+	[DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE] = "1 Firmware Upgrade Image",
+	[DOWNLOAD_FILETYPE_WEB_CONTENT] = "2 Web Content",
+	[DOWNLOAD_FILETYPE_VENDOR_CONFIG] = "3 Vendor Configuration File",
+	[DOWNLOAD_FILETYPE_TONE_FILE] = "4 Tone File",
+	[DOWNLOAD_FILETYPE_RINGER] = "5 Ringer File",
+	[DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE] = "6 Stored Firmware Image",
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+	[DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF] = "X GENEXIS-EU UPGRADE-WITH-NOCONF",
+	[DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF] = "X GENEXIS-EU UPGRADE-WITH-USERCONF",
+	[DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF] = "X GENEXIS-EU UPGRADE-WITH-FULLCONF",
+#endif
+};
+
 static void show_help(void)
 {
 	printf("Usage: icwmpd [OPTIONS]\n");
@@ -443,48 +457,94 @@ void set_rpc_parameter_key(const char *param_key)
 	set_uci_path_value(NULL, "cwmp.cpe.ParameterKey", param_key ? param_key : "");
 }
 
+int run_cmd(const char *cmd, char *output, size_t out_len)
+{
+	int ret = -1, status;
+	FILE *pp;
+
+	if (cmd == NULL) {
+		return 0;
+	}
+
+	pp = popen(cmd, "r"); // flawfinder: ignore
+	if (pp == NULL) {
+		CWMP_LOG(ERROR, "Failed to run [%s]", cmd);
+		return -1;
+	}
+
+	if (output != NULL && out_len != 0) {
+		memset(output, 0, out_len);
+		if (fgets(output, out_len, pp) == NULL) {
+			if (ferror(pp) != 0) {
+				CWMP_LOG(ERROR, "Failed to read output of cmd[%s]", cmd);
+			}
+		}
+	}
+
+	status = pclose(pp);
+	if (status == -1) {
+		CWMP_LOG(WARNING, "cmd[%s], status[%d], err[%d=>%s]", cmd, status, errno, strerror(errno));
+		return -1;
+	}
+
+	if (WIFEXITED(status)) {
+		ret = WEXITSTATUS(status);
+	}
+
+	return ret;
+}
+
 /*
  * Reboot
  */
 void cwmp_reboot(const char *command_key)
 {
-	int code = 3;
+	struct blob_buf b = {0};
 
 	set_rpc_parameter_key(command_key);
 
+	// backup session files before reboot
+	CWMP_LOG(DEBUG, "Creating backup of session info");
+	if (file_exists(CWMP_BKP_FILE)) {
+		copy_file(CWMP_BKP_FILE, CWMP_BKP_FILE_PERSISTENT);
+		if (file_exists(CWMP_BKP_FILE_OPCONF)) {
+			copy_file(CWMP_BKP_FILE, CWMP_BKP_FILE_OPCONF);
+		}
+	}
+
+	if (file_exists(CWMP_DM_NOTIFY)) {
+		copy_file(CWMP_BKP_FILE, CWMP_DM_NOTIFY_PERSISTENT);
+	}
+
+	if (file_exists(CWMP_DM_NOTIFY_MARKER)) {
+		copy_file(CWMP_BKP_FILE, CWMP_DM_NOTIFY_MARKER_PERSISTENT);
+	}
+
 	// Set last_reboot_cause to 'RemoteReboot' because the upcoming reboot will be initiated by CWMP Reboot RPC
 	set_uci_path_value(NULL, "sysmngr.reboots.last_reboot_cause", "RemoteReboot");
+	sleep(3);
 
-	// Flawfinder: ignore
-	FILE *pp = popen("reboot", "r");
-	if (pp) {
-		int status = pclose(pp);
-		code = WEXITSTATUS(status);
-	}
+	blob_buf_init(&b, 0);
+	icwmp_ubus_invoke("system", "reboot", b.head, NULL, NULL);
+	sleep(15); // Wait for reboot
 
-	if (code == 0) {
-		// Wait before exit to avoid getting restarted by procd
-		sleep(60);
-	}
+	CWMP_LOG(INFO, "Reboot call failed with system, trying again with reboot rpc-sys...");
+	icwmp_ubus_invoke("rpc-sys", "reboot", b.head, NULL, NULL);
+	sleep(15); // Wait for reboot to happen
 
-	code = 3;
+	CWMP_LOG(WARNING, "Reboot call failed with rpc-sys, trying again with reboot cmd ...");
+	run_cmd("reboot", NULL, 0);
+	sleep(15); // Wait for reboot
 
-	// Flawfinder: ignore
-	pp = popen("reboot -f", "r");
-	if (pp) {
-		int status = pclose(pp);
-		code = WEXITSTATUS(status);
-	}
-
-	if (code == 0) {
-		// Wait before exit to avoid getting restarted by procd
-		sleep(120);
-	}
+	CWMP_LOG(ERROR, "Reboot calls failed, trying hard reboot!!!");
+	run_cmd("reboot -f", NULL, 0);
+	sleep(15); // Wait for reboot
 
 	// Set last_reboot_cause to empty because there is a problem in the system reboot
 	set_uci_path_value(NULL, "sysmngr.reboots.last_reboot_cause", "");
 
-	CWMP_LOG(ERROR, "# Problem in system restart #");
+	CWMP_LOG(ERROR, "## Tried all reboot methods, nothing worked .....");
+	blob_buf_free(&b);
 }
 
 /*
@@ -495,12 +555,7 @@ void cwmp_factory_reset()
 	int code = 3;
 
 	// Flawfinder: ignore
-	FILE *pp = popen("defaultreset", "r");
-	if (pp) {
-		int status = pclose(pp);
-		code = WEXITSTATUS(status);
-	}
-
+	code = run_cmd("defaultreset", NULL, 0);
 	if (code == 0) {
 		// Wait before exit to avoid getting restarted by procd
 		sleep(300);
@@ -525,59 +580,6 @@ unsigned int get_file_size(const char *file_name)
 	fclose(fp);
 
 	return res;
-}
-
-int copy(const char *from, const char *to)
-{
-	int fd_to, fd_from;
-	char buf[4096];
-	ssize_t nread;
-	int saved_errno;
-
-	fd_from = open(from, O_RDONLY);
-	if (fd_from < 0)
-		return -1;
-
-	fd_to = open(to, O_WRONLY | O_CREAT | O_EXCL | O_SYNC, 0666);
-	if (fd_to < 0)
-		goto out_error;
-
-	while ((nread = read(fd_from, buf, sizeof buf)) > 0) {
-		char *out_ptr = buf;
-		ssize_t nwritten;
-
-		do {
-			nwritten = write(fd_to, out_ptr, nread);
-
-			if (nwritten >= 0) {
-				nread -= nwritten;
-				out_ptr += nwritten;
-			} else if (errno != EINTR) {
-				goto out_error;
-			}
-		} while (nread > 0);
-	}
-
-	if (nread == 0) {
-		if (close(fd_to) < 0) {
-			fd_to = -1;
-			goto out_error;
-		}
-		close(fd_from);
-
-		/* Success! */
-		return 0;
-	}
-
-out_error:
-	saved_errno = errno;
-
-	close(fd_from);
-	if (fd_to >= 0)
-		close(fd_to);
-
-	errno = saved_errno;
-	return -1;
 }
 
 bool file_exists(const char *path)
@@ -928,16 +930,21 @@ char *string_to_hex(const unsigned char *str, size_t size)
 	return hex;
 }
 
-int copy_file(char *source_file, char *target_file)
+int copy_file(const char *source_file, const char *target_file)
 {
 	int ch;
 	FILE *source, *target;
 	size_t len = 0;
 
+	if (source_file == NULL || target_file == NULL) {
+		CWMP_LOG(WARNING, "Source[%s] or target[%s] file is NULL", source_file, target_file);
+		return -1;
+	}
+
 	// cppcheck-suppress cert-MSC24-C
 	source = fopen(source_file, "rb");
 	if (source == NULL) {
-		CWMP_LOG(ERROR, "Not able to open the source file: %s\n", source_file);
+		CWMP_LOG(ERROR, "Not able to open the source file: %s", source_file);
 		return -1;
 	}
 
@@ -945,7 +952,7 @@ int copy_file(char *source_file, char *target_file)
 	target = fopen(target_file, "wb");
 	if (target == NULL) {
 		fclose(source);
-		CWMP_LOG(ERROR, "Not able to open the target file: %s\n", target_file);
+		CWMP_LOG(ERROR, "Not able to open the target file: %s", target_file);
 		return -1;
 	}
 
@@ -954,7 +961,7 @@ int copy_file(char *source_file, char *target_file)
 		len++;
 	}
 
-	CWMP_LOG(ERROR, "File copied successfully, len %zd", len);
+	CWMP_LOG(DEBUG, "File copied successfully, len %zd", len);
 	fclose(source);
 	fclose(target);
 	return 0;
@@ -1258,20 +1265,26 @@ void free_binlist(struct list_head *blist)
 
 int cwmp_strcmp(const char *s1, const char *s2, const char *origin, int pos)
 {
-	if (s1 != NULL && s2 != NULL)
+	if (s1 != NULL && s2 != NULL) {
 		return strcmp(s1, s2);
-	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+	} else if (s1 == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return -1;
+	} else {
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
 		return -1;
 	}
 }
 
 int cwmp_strncmp(const char *s1, const char *s2, int len, const char *origin, int pos)
 {
-	if (s1 != NULL && s2 != NULL && len > 0)
+	if (s1 != NULL && s2 != NULL && len > 0) {
 		return strncmp(s1, s2, len);
-	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+	} else if (s1 == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return -1;
+	} else {
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
 		return -1;
 	}
 }
@@ -1281,27 +1294,33 @@ int cwmp_strlen(const char *s1, const char *origin, int pos)
 	if (s1 != NULL)
 		return strlen(s1);
 	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+		CWMP_LOG(DEBUG, "%s:%s:%d NULL argument found", __func__, origin, pos);
 		return 0;
 	}
 }
 
 int cwmp_strcasecmp(const char *s1, const char *s2, const char *origin, int pos)
 {
-	if (s1 != NULL && s2 != NULL)
+	if (s1 != NULL && s2 != NULL) {
 		return strcasecmp(s1, s2);
-	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+	} else if (s1 == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return -1;
+	} else {
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
 		return -1;
 	}
 }
 
 char *cwmp_strstr(const char *s1, const char *s2, const char *origin, int pos)
 {
-	if (s1 != NULL && s2 != NULL)
+	if (s1 != NULL && s2 != NULL) {
 		return strstr(s1, s2);
-	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+	} else if (s1 == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return NULL;
+	} else {
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
 		return NULL;
 	}
 }
@@ -1314,8 +1333,12 @@ char *cwmp_strncpy(char *dst, const char *src, int size, const char *origin, int
 	if (dst != NULL && src != NULL) {
 		strncpy(dst, src, size - 1);
 		dst[size - 1] = '\0';
+	} else if (dst == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return NULL;
 	} else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
+		return NULL;
 	}
 
 	return dst;
@@ -1326,7 +1349,7 @@ char *cwmp_strdup(const char *s1, const char *origin, int pos)
 	if (s1)
 		return strdup(s1);
 	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+		CWMP_LOG(DEBUG, "%s:%s:%d NULL argument found", __func__, origin, pos);
 		return NULL;
 	}
 }
@@ -1336,18 +1359,21 @@ void *cwmp_memset(void *src, int val, size_t size, const char *origin, int pos)
 	if (src)
 		return memset(src, val, size);
 	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
+		CWMP_LOG(DEBUG, "%s:%s:%d NULL argument found", __func__, origin, pos);
 		return NULL;
 	}
 }
 
 void *cwmp_memcpy(void *dst, const void *src, size_t size, const char *origin, int pos)
 {
-	if (dst != NULL && src != NULL)
+	if (dst != NULL && src != NULL) {
 		return memcpy(dst, src, size);
-	else {
-		CWMP_LOG(DEBUG, "%s:%d NULL argument found", origin, pos);
-		return dst;
+	} else if (dst == NULL) {
+		CWMP_LOG(DEBUG, "%s:%s:%d First argument is Null", __func__, origin, pos);
+		return NULL;
+	} else {
+		CWMP_LOG(DEBUG, "%s:%s:%d Second argument is Null", __func__, origin, pos);
+		return NULL;
 	}
 }
 
@@ -1420,11 +1446,7 @@ void stop_service(void)
 
 void apply_allowed_cr_ip_port(void)
 {
-	// Flawfinder: ignore
-	FILE *pp = popen(FIREWALL_CWMP, "r");
-	if (pp) {
-		pclose(pp);
-	}
+	run_cmd(FIREWALL_CWMP, NULL, 0);
 }
 
 int get_random_cpe_port(void)

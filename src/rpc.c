@@ -1865,6 +1865,31 @@ error:
 }
 #endif
 
+static bool check_valid_download_filetypes(enum download_filetypes filetype)
+{
+	bool res = false;
+
+	switch(filetype) {
+		case DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE:
+		case DOWNLOAD_FILETYPE_WEB_CONTENT:
+		case DOWNLOAD_FILETYPE_VENDOR_CONFIG:
+		case DOWNLOAD_FILETYPE_TONE_FILE:
+		case DOWNLOAD_FILETYPE_RINGER:
+		case DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE:
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF:
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF:
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF:
+#endif
+			res = true;
+			break;
+		default:
+			res = false;
+	}
+
+	return res;
+}
+
 /*
  * [RPC CPE]: Download
  */
@@ -1923,7 +1948,10 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 		goto fault;
 	}
 
-	if (CWMP_STRCMP(download->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) && CWMP_STRCMP(download->file_type, WEB_CONTENT_FILE_TYPE) && CWMP_STRCMP(download->file_type, VENDOR_CONFIG_FILE_TYPE) && CWMP_STRCMP(download->file_type, TONE_FILE_TYPE) && CWMP_STRCMP(download->file_type, RINGER_FILE_TYPE) && CWMP_STRCMP(download->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE)) {
+	// Get download filetype
+	download->filetype = get_download_filetype(download->file_type);
+	CWMP_LOG(ERROR, "Failetype in download [%s], enum[%d]", download->file_type, download->filetype);
+	if (check_valid_download_filetypes(download->filetype) == false) {
 		error = FAULT_CPE_INVALID_ARGUMENTS;
 		snprintf(err_msg, sizeof(err_msg), "(%s) is an invalid file type in download request", download->file_type ? download->file_type : "");
 	} else if (count_download_queue >= MAX_DOWNLOAD_QUEUE) {
@@ -2090,7 +2118,8 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 		}
 	}
 
-	if (CWMP_STRCMP(schedule_download->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) && CWMP_STRCMP(schedule_download->file_type, WEB_CONTENT_FILE_TYPE) && CWMP_STRCMP(schedule_download->file_type, VENDOR_CONFIG_FILE_TYPE) && CWMP_STRCMP(schedule_download->file_type, TONE_FILE_TYPE) && CWMP_STRCMP(schedule_download->file_type, RINGER_FILE_TYPE) && CWMP_STRCMP(schedule_download->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE)) {
+	schedule_download->filetype = get_download_filetype(schedule_download->file_type);
+	if (check_valid_download_filetypes(schedule_download->filetype) == false) {
 		error = FAULT_CPE_INVALID_ARGUMENTS;
 		snprintf(err_msg, sizeof(err_msg), "Invalid file type: (%s)", schedule_download->file_type ? schedule_download->file_type : "");
 	} else if ((CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "1 At Any Time") && CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "2 Immediately") && CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "3 When Idle")) || (CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "1 At Any Time") && CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "2 Immediately") && CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "3 When Idle"))) {

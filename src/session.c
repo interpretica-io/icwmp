@@ -356,7 +356,6 @@ static void schedule_session_retry(void)
 void start_cwmp_session(void)
 {
 	int error;
-	char exec_download[BUF_SIZE_256] = {0};
 
 	uloop_timeout_cancel(&check_notify_timer);
 	if (cwmp_session_init() != CWMP_OK) {
@@ -411,12 +410,6 @@ void start_cwmp_session(void)
 	// Send session start event
 	icwmp_ubus_send_event("icwmp.session", "{\"status\":\"start\"}");
 
-	get_uci_path_value(NULL, "cwmp.cpe.exec_download", exec_download, BUF_SIZE_256);
-	if (CWMP_STRCMP(exec_download, "1") == 0) {
-		CWMP_LOG(INFO, "Firmware downloaded and applied successfully");
-		set_uci_path_value(NULL, "cwmp.cpe.exec_download", "0");
-	}
-
 	error = cwmp_schedule_rpc();
 	if (error != CWMP_OK) {
 		CWMP_LOG(ERROR, "CWMP session error: %d", error);
@@ -449,9 +442,17 @@ void start_cwmp_session(void)
 		// storage to avoid loss of events over power cycle
 		if (file_exists(CWMP_BKP_FILE)) {
 			CWMP_LOG(DEBUG, "Copied events backup file to persistent storage");
-			copy(CWMP_BKP_FILE, CWMP_BKP_FILE_PERSISTENT);
+			copy_file(CWMP_BKP_FILE, CWMP_BKP_FILE_PERSISTENT);
 		}
 #endif
+		if (file_exists(CWMP_BOOT_MARKER) == false) {
+			CWMP_LOG(DEBUG, "Create boot marker file");
+			// cppcheck-suppress cert-MSC24-C
+			FILE *marker_fp = fopen(CWMP_BOOT_MARKER, "w");
+			if (marker_fp) {
+				fclose(marker_fp);
+			}
+		}
 
 		if (cwmp_ctx.throttle_session_triggered == true) {
 			cwmp_ctx.throttle_session_triggered = false;

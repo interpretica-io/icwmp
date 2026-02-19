@@ -51,7 +51,7 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		curl_easy_setopt(curl, CURLOPT_URL, url);
 		curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 1L);
 		curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
-		if (CWMP_STRLEN(username) > 0) {
+		if (username && CWMP_STRLEN(username) > 0) {
 			char userpass[1024];
 			snprintf(userpass, sizeof(userpass), "%s:%s", username, password);
 			curl_easy_setopt(curl, CURLOPT_USERPWD, userpass);
@@ -65,7 +65,7 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		curl_easy_setopt(curl, CURLOPT_FTP_SKIP_PASV_IP, 1L);
 
 		// Use l3 interface name
-		if (CWMP_STRLEN(interface))
+		if (interface && CWMP_STRLEN(interface))
 			curl_easy_setopt(curl, CURLOPT_INTERFACE, interface);
 
 		if (file_path == NULL)
@@ -74,8 +74,13 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		// cppcheck-suppress cert-MSC24-C
 		FILE *fp = fopen(file_path, "wb");
 		if (fp) {
+			CURLcode res;
+
 			curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-			curl_easy_perform(curl);
+			res = curl_easy_perform(curl);
+			if (res != CURLE_OK) {
+				CWMP_LOG(WARNING, "Curl failed [%s], file[%s]", curl_easy_strerror(res), url);
+			}
 			fclose(fp);
 		}
 		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &res_code);
@@ -118,6 +123,7 @@ char *download_file_task_function(char *task)
 	char *http_ret = (char *)malloc(4 * sizeof(char));
 	snprintf(http_ret, 4, "%d", http_code);
 	http_ret[3] = 0;
+	CWMP_LOG(DEBUG, "download return code [%d=>%s]", http_code, http_ret)
 	return http_ret;
 }
 
@@ -192,7 +198,7 @@ int cwmp_check_image(const char *fw_path)
 	int code = 3;
 	char cmd[128] = {0};
 
-	CWMP_LOG(INFO, "Check downloaded image ...");
+	CWMP_LOG(INFO, "Check downloaded image [%s] ...", fw_path);
 
 	if (CWMP_STRLEN(fw_path) == 0) {
 		CWMP_LOG(INFO, "Firmware path is empty");
@@ -201,15 +207,9 @@ int cwmp_check_image(const char *fw_path)
 
 	snprintf(cmd, sizeof(cmd), "sysupgrade -T %s", fw_path);
 
-	// Flawfinder: ignore
-	FILE *pp = popen(cmd, "r");
-	if (pp) {
-		int status = pclose(pp);
-		code = WEXITSTATUS(status);
-	}
-
+	code = run_cmd(cmd, NULL, 0);
 	if (code != 0) {
-		CWMP_LOG(INFO, "Firware verification failed with err: %d", code);
+		CWMP_LOG(INFO, "Firmware verification failed with err: %d", code);
 	}
 
 	return code;
@@ -268,6 +268,45 @@ int get_available_bank_id()
 
 	blob_buf_free(&b);
 	return bank_id;
+}
+
+static void ubus_set_bootbank_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
+{
+	struct blob_attr *tb[1] = { NULL };
+	const struct blobmsg_policy p[1] = {{ "success", BLOBMSG_TYPE_BOOL }};
+	int *status = (req) ? (int *)req->priv : NULL;
+
+	if (msg == NULL) {
+		CWMP_LOG(ERROR, "%s: msg is null", __func__);
+		return;
+	}
+
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+	if (tb[0]) {
+		if (status) {
+			*status = blobmsg_get_bool(tb[0]);
+		}
+	}
+}
+
+static bool set_fwbank_bootbank(int id)
+{
+	struct blob_buf b = { 0 };
+	int e;
+	bool status = false;
+
+	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+	blobmsg_add_u32(&b, "bank", id);
+
+	e = icwmp_ubus_invoke("fwbank", "set_bootbank", b.head, ubus_set_bootbank_callback, &status);
+	if (e != 0) {
+		CWMP_LOG(INFO, "fwbank dump ubus method failed: Ubus err code: %d", e);
+		status = false;
+	}
+
+	blob_buf_free(&b);
+	return status;
 }
 
 /*
@@ -349,7 +388,7 @@ bool cwmp_apply_web_content(char *filepath)
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
 	blobmsg_add_string(&b, "url", filepath ? filepath: "");
-	blobmsg_add_string(&b, "filetype", WEB_CONTENT_FILE_TYPE);
+	blobmsg_add_string(&b, "filetype", "2 Web Content");
 
 	CWMP_LOG(INFO, "Apply downloaded web content ...");
 	e = icwmp_ubus_invoke("cwmp.rpc", "download", b.head, ubus_get_download_status, &status);
@@ -457,13 +496,15 @@ void fw_upgrade_callback(struct ubus_request *req, int type __attribute__((unuse
 	}
 }
 
-static int cwmp_apply_multiple_firmware(bool auto_activate)
+static int cwmp_apply_multiple_firmware(enum download_filetypes filetype, bool auto_activate)
 {
 	char *fault_code = NULL;
 	int e;
 	struct blob_buf b = { 0 };
 	int bank_id = get_available_bank_id();
 	char buffer[32] = {0};
+	int keep_opconf = -1, keep_userconf = -1;
+	char *config_scope = NULL;
 
 	if (bank_id <= 0)
 		return -1;
@@ -478,21 +519,40 @@ static int cwmp_apply_multiple_firmware(bool auto_activate)
 	bb_add_string(&b, "path", path);
 	void *tbl = blobmsg_open_table(&b, "input");
 	bb_add_string(&b, "URL", url);
-	blobmsg_add_u8(&b, "AutoActivate", auto_activate);
+	//blobmsg_add_u8(&b, "AutoActivate", auto_activate);
 
-	if (cwmp_ctx.conf.cpe_keep_config != -1) {
-		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepConfig");
-		blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_config);
-	}
+	if (filetype == DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE || filetype == DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE) {
+		if (cwmp_ctx.conf.cpe_keep_config != -1) {
+			snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepConfig");
+			blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_config);
+			keep_userconf = (int)cwmp_ctx.conf.cpe_keep_config;
+		}
 
-	if (cwmp_ctx.conf.cpe_keep_opconf != -1) {
-		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepOpConf");
-		blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_opconf);
-	}
+		if (cwmp_ctx.conf.cpe_keep_opconf != -1) {
+			snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepOpConf");
+			blobmsg_add_u8(&b, buffer, cwmp_ctx.conf.cpe_keep_opconf);
+			keep_opconf = cwmp_ctx.conf.cpe_keep_opconf;
+		}
 
-	if (strlen(cwmp_ctx.conf.cpe_config_scope) != 0) {
+		if (strlen(cwmp_ctx.conf.cpe_config_scope) != 0) {
+			snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "ConfigScope");
+			bb_add_string(&b, buffer, cwmp_ctx.conf.cpe_config_scope);
+			config_scope = cwmp_ctx.conf.cpe_config_scope;
+		}
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+	} else if (filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF) {
 		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "ConfigScope");
-		bb_add_string(&b, buffer, cwmp_ctx.conf.cpe_config_scope);
+		bb_add_string(&b, buffer, "UserOnly");
+		config_scope = "UserOnly";
+	} else if (filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF) {
+		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "ConfigScope");
+		bb_add_string(&b, buffer, "All");
+		config_scope = "All";
+	} else if (filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF) {
+		snprintf(buffer, sizeof(buffer), "%s%s", BBF_VENDOR_PREFIX, "KeepConfig");
+		blobmsg_add_u8(&b, buffer, false);
+		keep_userconf = 0;
+#endif
 	}
 
 	blobmsg_close_table(&b, tbl);
@@ -506,7 +566,29 @@ static int cwmp_apply_multiple_firmware(bool auto_activate)
 
 	//set /var/state 'switch_bank' option
 	set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.switch_bank", "1");
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+	if (keep_opconf != -1) {
+		snprintf(buffer, sizeof(buffer), "%d", keep_opconf);
+		set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.KeepOpConf", buffer);
+	}
+
+	if (keep_userconf != -1) {
+		snprintf(buffer, sizeof(buffer), "%d", keep_userconf);
+		set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.KeepConfig", buffer);
+	}
+
+	if (CWMP_STRLEN(config_scope)) {
+		set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.ConfigScope", config_scope);
+	}
+#endif
 	blob_buf_free(&b);
+	if (auto_activate == true) {
+		bool status = set_fwbank_bootbank(bank_id);
+		if (status == false) {
+			CWMP_LOG(ERROR, "Failed to activate bank %d", bank_id);
+			return -1;
+		}
+	}
 
 	return CWMP_OK;
 }
@@ -546,10 +628,20 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 
 	if (pdownload->file_type == NULL) {
 		error = FAULT_CPE_INVALID_ARGUMENTS;
-		snprintf(err_msg, sizeof(err_msg), "File type: null is not a valid value");
+		snprintf(err_msg, sizeof(err_msg), "[%s:%d] File type [%d] is not a valid value", __func__, __LINE__, pdownload->filetype);
 		goto end_download;
+	} else {
+		pdownload->filetype = get_download_filetype(pdownload->file_type);
 	}
-	if (CWMP_STRCMP(pdownload->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) == 0 || CWMP_STRCMP(pdownload->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE) == 0) {
+
+	if ((pdownload->filetype == DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE)
+		|| (pdownload->filetype == DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE)
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+		|| (pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF)
+		|| (pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF)
+		|| (pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF)
+#endif
+		) {
 		rename(ICWMP_DOWNLOAD_FILE, FIRMWARE_UPGRADE_IMAGE);
 		int ret = cwmp_check_image(FIRMWARE_UPGRADE_IMAGE);
 
@@ -569,7 +661,7 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 			snprintf(err_msg, sizeof(err_msg), "Failed validation with %d of Downloaded file", ret);
 			remove(FIRMWARE_UPGRADE_IMAGE);
 		}
-	} else if (CWMP_STRCMP(pdownload->file_type, WEB_CONTENT_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_WEB_CONTENT) {
 		if (download_file_name != NULL) {
 			char file_path[512];
 			snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
@@ -579,7 +671,7 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 
 		error = FAULT_CPE_NO_FAULT;
 		goto end_download;
-	} else if (CWMP_STRCMP(pdownload->file_type, VENDOR_CONFIG_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_VENDOR_CONFIG) {
 		if (download_file_name != NULL) {
 			char file_path[512];
 			snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
@@ -588,10 +680,10 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 			rename(ICWMP_DOWNLOAD_FILE, VENDOR_CONFIG_FILE);
 
 		error = FAULT_CPE_NO_FAULT;
-	}  else if (CWMP_STRCMP(pdownload->file_type, TONE_FILE_TYPE) == 0) {
+	}  else if (pdownload->filetype == DOWNLOAD_FILETYPE_TONE_FILE) {
 		//TODO Not Supported
 		error = FAULT_CPE_NO_FAULT;
-	} else if (CWMP_STRCMP(pdownload->file_type, RINGER_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_RINGER) {
 		//TODO Not Supported
 		error = FAULT_CPE_NO_FAULT;
 
@@ -638,12 +730,12 @@ char *get_file_name_by_download_url(char *url)
 	return slash+1;
 }
 
-int apply_downloaded_file(struct download *pdownload, char *download_file_name, struct transfer_complete *ptransfer_complete)
+int apply_downloaded_file(struct download *pdownload, char *download_file_name, enum load_type ltype, struct transfer_complete *ptransfer_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
 	char err_msg[256] = {0};
 
-	if (pdownload->file_type[0] == '1') {
+	if (pdownload->filetype == DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE) {
 		ptransfer_complete->old_software_version = cwmp_ctx.deviceid.softwareversion;
 	}
 	if (ptransfer_complete->id <= 0) {
@@ -655,21 +747,28 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 	}
 	bkp_session_insert_transfer_complete(ptransfer_complete);
 	bkp_session_save();
-	if (CWMP_STRCMP(pdownload->file_type, FIRMWARE_UPGRADE_IMAGE_FILE_TYPE) == 0) {
-		set_uci_path_value(NULL, "cwmp.cpe.exec_download", "1");
-		if (cwmp_apply_multiple_firmware(true) != 0) {
+	if (pdownload->filetype == DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE
+#ifdef ICWMP_ENABLE_VENDOR_EXTN
+		|| pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF
+		|| pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF
+		|| pdownload->filetype == DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF
+#endif
+		) {
+		if (cwmp_apply_multiple_firmware(pdownload->filetype, true) == 0) {
+			cwmp_reboot("FirmwareUpgrade");
+			if (error == FAULT_CPE_NO_FAULT) {
+				sleep(70);
+				error = FAULT_CPE_DOWNLOAD_FAIL_COMPLETE_DOWNLOAD;
+				snprintf(err_msg, sizeof(err_msg), "Failed to reboot after upgrade");
+				CWMP_LOG(ERROR, "## Failed to reboot after upgrade");
+			}
+		} else {
 			error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
 			snprintf(err_msg, sizeof(err_msg), "Failed in applying the downloaded firmware image, may be corrupted file");
+			CWMP_LOG(ERROR, "Failed in applying the downloaded firmware image, may be corrupted file");
 		}
 
-		cwmp_reboot("FirmwareUpgrade");
-		if (error == FAULT_CPE_NO_FAULT) {
-			sleep(70);
-			error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
-			snprintf(err_msg, sizeof(err_msg), "Downloaded firmware could not applied or reboot has not been taken after upgrade");
-		}
-
-	} else if (CWMP_STRCMP(pdownload->file_type, WEB_CONTENT_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_WEB_CONTENT) {
 		// apply web content file
 		char file_path[512] = {0};
 		if (download_file_name != NULL) {
@@ -685,7 +784,7 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			error = FAULT_CPE_NO_FAULT;
 
 		remove(file_path);
-	} else if (CWMP_STRCMP(pdownload->file_type, VENDOR_CONFIG_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_VENDOR_CONFIG) {
 		int err = CWMP_OK;
 		if (download_file_name != NULL) {
 			char file_path[512];
@@ -717,15 +816,15 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
 			snprintf(err_msg, sizeof(err_msg), "UCI operation failed, could not import config file");
 		}
-	} else if (CWMP_STRCMP(pdownload->file_type, TONE_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_TONE_FILE) {
 		//TODO Not Supported
 		error = FAULT_CPE_NO_FAULT;
-	} else if (CWMP_STRCMP(pdownload->file_type, RINGER_FILE_TYPE) == 0) {
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_RINGER) {
 		//TODO Not Supported
 		error = FAULT_CPE_NO_FAULT;
 
-	} else if (CWMP_STRCMP(pdownload->file_type, STORED_FIRMWARE_IMAGE_FILE_TYPE) == 0) {
-		int err = cwmp_apply_multiple_firmware(false);
+	} else if (pdownload->filetype == DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE) {
+		int err = cwmp_apply_multiple_firmware(pdownload->filetype, false);
 		if (err == CWMP_OK)
 			error = FAULT_CPE_NO_FAULT;
 		else {
@@ -740,20 +839,23 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 		snprintf(err_msg, sizeof(err_msg), "Invalid file type argument (%s)", pdownload->file_type);
 	}
 
-	if ((error == FAULT_CPE_NO_FAULT) &&
-	    (pdownload->file_type[0] == '1' || pdownload->file_type[0] == '3' || pdownload->file_type[0] == '2')) {
+	if (error == FAULT_CPE_NO_FAULT) {
 		set_rpc_parameter_key(pdownload->command_key);
-		if (pdownload->file_type[0] == '3' || pdownload->file_type[0] == '2') {
-			CWMP_LOG(INFO, "Download and apply new file type \"%s\" is done successfully", pdownload->file_type);
-			//cwmp_root_cause_transfer_complete(ptransfer_complete);
+		if (pdownload->filetype ==  DOWNLOAD_FILETYPE_VENDOR_CONFIG ||
+			pdownload->filetype == DOWNLOAD_FILETYPE_WEB_CONTENT ||
+			pdownload->filetype == DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE) {
+
+			bkp_session_delete_element((ltype == TYPE_DOWNLOAD) ? "download" : "schedule_download", pdownload->id);
 			bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
+			bkp_session_save();
 		}
+		CWMP_LOG(DEBUG, "Download and apply new filetype [%d=>%s] is done successfully", pdownload->filetype, pdownload->file_type);
 		return FAULT_CPE_NO_FAULT;
 	}
-	if (error != FAULT_CPE_NO_FAULT) {
-		bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
-		ptransfer_complete->fault_code = error;
-	}
+
+	// In case of failure, save transfer complete failures report
+	bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
+	ptransfer_complete->fault_code = error;
 	if (ptransfer_complete->id <= 0) {
 		if ((cwmp_ctx.tc_id < 0) || (cwmp_ctx.tc_id >= MAX_INT_ID)) {
 			cwmp_ctx.tc_id = 0;
@@ -921,31 +1023,15 @@ void cwmp_start_download(struct uloop_timeout *timeout)
 		//cwmp_root_cause_transfer_complete(ptransfer_complete);
 		//bkp_session_delete_transfer_complete(ptransfer_complete);
 	} else {
-		error = apply_downloaded_file(pdownload, download_file_name, ptransfer_complete);
+		error = apply_downloaded_file(pdownload, download_file_name, TYPE_DOWNLOAD, ptransfer_complete);
 		if (error != FAULT_CPE_NO_FAULT) {
 			CWMP_LOG(ERROR, "Error while applying the downloaded file: %s", download_file_name);
-			if (ptransfer_complete->id <= 0) {
-				if ((cwmp_ctx.tc_id < 0) || (cwmp_ctx.tc_id >= MAX_INT_ID)) {
-					cwmp_ctx.tc_id = 0;
-				}
-				cwmp_ctx.tc_id++;
-				ptransfer_complete->id = cwmp_ctx.tc_id;
-			}
-			bkp_session_insert_transfer_complete(ptransfer_complete);
-			bkp_session_save();
-			//cwmp_root_cause_transfer_complete(ptransfer_complete);
-			//bkp_session_delete_transfer_complete(ptransfer_complete);
 		}
 	}
-	if (error == FAULT_CPE_NO_FAULT && pdownload->file_type[0] == '3') {
-		//cwmp_root_cause_transfer_complete(ptransfer_complete);
-		bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
-		bkp_session_delete_element("download", pdownload->id);
-		bkp_session_save();
-	}
 	list_del(&(pdownload->list));
-	if (pdownload->scheduled_time != 0)
+	if (pdownload->scheduled_time != 0) {
 		count_download_queue--;
+	}
 	cwmp_free_download_request(pdownload);
 
 	struct session_timer_event *download_inform_event = calloc(1, sizeof(struct session_timer_event));
@@ -1001,23 +1087,17 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 		int error;
 		char *download_file_name = get_file_name_by_download_url(sched_download->url);
 		CWMP_LOG(INFO, "Launch download file %s", sched_download->url);
-		error = cwmp_launch_download(sched_download, download_file_name, TYPE_DOWNLOAD, &ptransfer_complete);
+		error = cwmp_launch_download(sched_download, download_file_name, TYPE_SCHEDULE_DOWNLOAD, &ptransfer_complete);
 		sleep(3);
 		if (error != FAULT_CPE_NO_FAULT) {
 			CWMP_LOG(ERROR, "Error while downloading the file: %s", sched_download->url);
 			goto retry;
 		} else {
-			error = apply_downloaded_file(sched_download, download_file_name, ptransfer_complete);
+			error = apply_downloaded_file(sched_download, download_file_name, TYPE_SCHEDULE_DOWNLOAD, ptransfer_complete);
 			if (error != FAULT_CPE_NO_FAULT) {
-				CWMP_LOG(ERROR, "Error while applying the downloaded file: %s", download_file_name);
+				CWMP_LOG(ERROR, "[%s:%d]Error while applying the downloaded file: %s", __func__, __LINE__, download_file_name);
 				goto retry;
 			}
-		}
-		if (error == FAULT_CPE_NO_FAULT && sched_download->file_type[0] == '3') {
-			//cwmp_root_cause_transfer_complete(ptransfer_complete);
-			bkp_session_delete_element("schedule_download", sched_download->id);
-			bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
-			bkp_session_save();
 		}
 	} else {
 		CWMP_LOG(ERROR, "Schedule Download out of date");
@@ -1102,4 +1182,24 @@ void apply_schedule_downloads()
 
 		uloop_timeout_set(&sched_download->handler_timer, 1000 * download_delay);
 	}
+}
+
+enum download_filetypes get_download_filetype(const char *file_type)
+{
+	int i;
+	enum download_filetypes filetype = __MAX_DOWNLOAD_FILETYPE;
+
+	if (CWMP_STRLEN(file_type) == 0) {
+		CWMP_LOG(WARNING, "empty file_type, can't process");
+		return __MAX_DOWNLOAD_FILETYPE;
+	}
+
+	for (i = DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE; i < __MAX_DOWNLOAD_FILETYPE; i++) {
+		if (CWMP_STRCMP(g_download_file_types[i], file_type) == 0) {
+			filetype = i;
+			break;
+		}
+	}
+
+	return filetype;
 }
