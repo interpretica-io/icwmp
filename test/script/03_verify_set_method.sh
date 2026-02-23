@@ -9,7 +9,7 @@ PARAM="Device.Schedules.Schedule.1.Enable"
 echo "Running: $TEST_NAME"
 
 remove_icwmp_log
-curl $connection_request_path -X POST --data '{"name": "getParameterValues", "parameterNames": ["'${PARAM}'"] }' >/dev/null 2>&1
+curl $connection_request_path -X POST --data '{"name": "getParameterValues", "parameterNames": ["'${PARAM}'"] }'
 check_ret $?
 wait_for_session_end
 check_session "GetParameterValues"
@@ -20,7 +20,7 @@ if [ "$param_value_before" != "0" ]; then
 fi
 
 remove_icwmp_log
-curl $connection_request_path -X POST --data '{"name": "setParameterValues", "parameterValues": [["'${PARAM}'",true]]}' >/dev/null 2>&1
+curl $connection_request_path -X POST --data '{"name": "setParameterValues", "parameterValues": [["'${PARAM}'",true]]}'
 check_ret $?
 wait_for_session_end
 check_session "SetParameterValues"
@@ -31,7 +31,7 @@ if [ "$get_status" != "0" ]; then
 fi
 
 remove_icwmp_log
-curl $connection_request_path -X POST --data '{"name": "getParameterValues", "parameterNames": ["'${PARAM}'"] }' >/dev/null 2>&1
+curl $connection_request_path -X POST --data '{"name": "getParameterValues", "parameterNames": ["'${PARAM}'"] }'
 check_ret $?
 wait_for_session_end
 check_session "GetParameterValues"
@@ -41,7 +41,7 @@ if [ "$param_value_after" != "1" ]; then
 	exit 1
 fi
 
-curl $connection_request_path -X POST --data '{"name": "setParameterValues", "parameterValues": [["'${PARAM}'",false]]}' >/dev/null 2>&1
+curl $connection_request_path -X POST --data '{"name": "setParameterValues", "parameterValues": [["'${PARAM}'",false]]}'
 wait_for_session_end
 
 echo "PASS: $TEST_NAME"

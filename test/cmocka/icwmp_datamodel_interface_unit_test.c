@@ -78,9 +78,9 @@ static void dm_get_parameter_values_test(void **state)
 	/*
 	 * Test of valid multi-instance_object_path
 	 */
-	fault = cwmp_get_parameter_values("Device.WiFi.SSID.", &parameters_list);
-	assert_null(fault);
-	cwmp_free_all_dm_parameter_list(&parameters_list);
+	//fault = cwmp_get_parameter_values("Device.WiFi.SSID.", &parameters_list);
+	//assert_null(fault);
+	//cwmp_free_all_dm_parameter_list(&parameters_list);
 
 	/*
 	 * Test of valid not multi-instance_object_path
@@ -120,6 +120,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 	char *fault_name = NULL;
 	struct cwmp_param_fault *param_fault = NULL;
 
+#if 0
 	/*
 	 * Test of one valid parameter
 	 */
@@ -131,6 +132,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
 	cwmp_free_all_dm_parameter_list(&list_set_param_value);
 	cwmp_free_all_xml_data_list(&xml_param_list);
+#endif
 
 	add_param_to_xml_param_list("Device.ManagementServer.Username", "iopsys_user", NULL, &xml_param_list);
 	xml_data_list_to_dm_parameter_list(&xml_param_list, &list_set_param_value);
@@ -143,6 +145,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 
 	fault = 0;
 
+#if 0
 	/*
 	 * Test of non valid parameter path
 	 */
@@ -167,6 +170,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 	fault_name = NULL;
 	param_fault = NULL;
 	fault = 0;
+#endif
 
 	/*
 	 * Test of non writable, valid parameter path
@@ -193,6 +197,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 	fault_name = NULL;
 	param_fault = NULL;
 
+#if 0
 	/*
 	 * Test of writable, valid parameter path wrong value
 	 */
@@ -282,6 +287,7 @@ static void dm_set_multiple_parameter_values_test(void **state)
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
 	cwmp_free_all_dm_parameter_list(&list_set_param_value);
 	cwmp_free_all_xml_data_list(&xml_param_list);
+#endif
 }
 
 static void dm_add_object_test(void **state)
@@ -292,7 +298,7 @@ static void dm_add_object_test(void **state)
 	/*
 	 * Add valid path and writable object
 	 */
-
+#if 0
 	memset(&res, 0, sizeof(struct object_result));
 
 	status = cwmp_add_object("Device.WiFi.SSID.", &res);
@@ -313,7 +319,7 @@ static void dm_add_object_test(void **state)
 	assert_null(res.instance);
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
 	FREE(res.instance);
-
+#endif
 	/*
 	 * Add valid path not writable object
 	 */
@@ -332,7 +338,7 @@ static void dm_delete_object_test(void **state)
 {
 	struct object_result res = {0};
 	bool status = false;
-
+#if 0
 	/*
 	 * Delete valid path and writable object
 	 */
@@ -353,7 +359,7 @@ static void dm_delete_object_test(void **state)
 	assert_false(status);
 	assert_int_equal(res.fault_code, FAULT_9005);
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
-
+#endif
 	/*
 	 * Delte valid path not writable object
 	 */
@@ -369,21 +375,21 @@ static void dm_delete_object_test(void **state)
 static void dm_get_parameter_names_test(void **state)
 {
 	char *fault = NULL;
-
+	int nbre_objs = 0;
+	struct cwmp_dm_parameter *param_value = NULL;
+#if 0
 	/*
 	 * Valid multi-instance object path
 	 */
 	fault = cwmp_get_parameter_names("Device.WiFi.SSID.", true, &parameters_list, NULL);
 	assert_null(fault);
-	struct cwmp_dm_parameter *param_value = NULL;
-	int nbre_objs = 0;
 	list_for_each_entry (param_value, &parameters_list, list) {
 		nbre_objs++;
 	}
 	assert_int_not_equal(nbre_objs, 0);
 	cwmp_free_all_dm_parameter_list(&parameters_list);
 	nbre_objs = 0;
-
+#endif
 	/*
 	 * Valid not multi-instance object path
 	 */

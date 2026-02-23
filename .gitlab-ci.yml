@@ -1,6 +1,6 @@
 variables:
   CFLAGS: "-DBBF_VENDOR_PREFIX=\\\"X_IOWRT_EU_\\\""
-  DEBUG: 'TRUE'
+  #VERBOSE: true
   SOURCE_FOLDER: "."
   COMPILATION_FIXUP: "cmake ."
 

@@ -33,3 +33,5 @@ supervisorctl update
 supervisorctl restart all
 sleep 10
 supervisorctl status
+
+echo "Setup done ...."

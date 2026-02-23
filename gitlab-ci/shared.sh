@@ -36,7 +36,11 @@ function error_on_zero()
 function exec_cmd()
 {
 	echo "executing $@"
-	$@ >/dev/null 2>&1
+	if [ -z "${VERBOSE}" ]; then
+		$@ >/dev/null 2>&1
+	else
+		$@
+	fi
 
 	if [ $? -ne 0 ]; then
 		echo "Failed to execute $@"
@@ -46,6 +50,15 @@ function exec_cmd()
 
 function configure_acs()
 {
+	if !ping -c 1 acs >/dev/null 2>&1; then
+		# for localtest, use locally hosted acs instance
+		if [ -z "${CI}" ]; then
+			echo "172.17.0.1     acs" >>/etc/hosts
+		else
+			echo "ACS Not avaiable ..."
+		fi
+	fi
+
 	echo "Create a new ACS User"
 	curl -X POST 'http://acs:3000/init' -H "Content-Type: application/json" --data '{"users": true, "presets": true, "filters": true, "device": true, "index": true, "overview": true}' >/dev/null 2>&1
 	check_ret $?
