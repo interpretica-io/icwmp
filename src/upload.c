@@ -315,7 +315,7 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 		error = FAULT_CPE_UPLOAD_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File upload failed (err_code: %d)", ret);
 	}
-	remove(file_path);
+	remove_file(file_path);
 
 end_upload:
 	p = calloc(1, sizeof(struct transfer_complete));

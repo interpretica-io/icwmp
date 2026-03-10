@@ -471,10 +471,11 @@ enum download_filetypes {
 	DOWNLOAD_FILETYPE_TONE_FILE = 4,
 	DOWNLOAD_FILETYPE_RINGER = 5,
 	DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE = 6,
-#ifdef ICWMP_ENABLE_VENDOR_EXTN
+#ifdef ICWMP_ENABLE_OPCONF_SUPPORT
 	DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF = 7,
 	DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF = 8,
 	DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF = 9,
+	DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE = 10,
 #endif
 	__MAX_DOWNLOAD_FILETYPE
 };
@@ -684,7 +685,7 @@ void cwmp_free_all_list_param_fault(struct list_head *list_param_fault);
 bool folder_exists(const char *path);
 bool file_exists(const char *path);
 void cwmp_reboot(const char *command_key);
-void cwmp_factory_reset();
+void cwmp_factory_reset(bool is_soft_reset);
 int download_file(const char *file_path, const char *url, const char *username, const char *password, const char *interface);
 unsigned int get_file_size(const char *file_name);
 int cwmp_check_image();
@@ -745,4 +746,10 @@ int get_random_cpe_port(void);
 void cwmp_add_modified_uci_list(const char *config_file);
 void cwmp_free_modified_uci_list(void);
 int run_cmd(const char *cmd, char *output, size_t out_len);
+
+bool is_file_gzip(FILE *f);
+bool is_file_tar(FILE *f);
+bool is_file_json(FILE *f);
+
+void remove_file(const char *file);
 #endif

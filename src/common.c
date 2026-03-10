@@ -101,10 +101,11 @@ const char *g_download_file_types[__MAX_DOWNLOAD_FILETYPE] = {
 	[DOWNLOAD_FILETYPE_TONE_FILE] = "4 Tone File",
 	[DOWNLOAD_FILETYPE_RINGER] = "5 Ringer File",
 	[DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE] = "6 Stored Firmware Image",
-#ifdef ICWMP_ENABLE_VENDOR_EXTN
+#ifdef ICWMP_ENABLE_OPCONF_SUPPORT
 	[DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF] = "X GENEXIS-EU UPGRADE-WITH-NOCONF",
 	[DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF] = "X GENEXIS-EU UPGRADE-WITH-USERCONF",
 	[DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF] = "X GENEXIS-EU UPGRADE-WITH-FULLCONF",
+	[DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE] = "X GENEXIS-EU OPERATOR-CONFIGURATION-FILE",
 #endif
 };
 
@@ -550,12 +551,16 @@ void cwmp_reboot(const char *command_key)
 /*
  * FactoryReset
  */
-void cwmp_factory_reset()
+void cwmp_factory_reset(bool is_soft_reset)
 {
 	int code = 3;
 
 	// Flawfinder: ignore
-	code = run_cmd("defaultreset", NULL, 0);
+	if (is_soft_reset) {
+		code = run_cmd("defaultreset -s", NULL, 0);
+	} else {
+		code = run_cmd("defaultreset", NULL, 0);
+	}
 	if (code == 0) {
 		// Wait before exit to avoid getting restarted by procd
 		sleep(300);
@@ -1463,4 +1468,52 @@ int get_random_cpe_port(void)
 	}
 
 	return rand_port ? rand_port : DEFAULT_CONNECTION_REQUEST_PORT;
+}
+
+bool is_file_gzip(FILE *f)
+{
+    unsigned char sig[2];
+
+    fseek(f, 0, SEEK_SET);
+    if (fread(sig, 1, 2, f) != 2) {
+	    return false;
+    }
+
+    return (sig[0] == 0x1f && sig[1] == 0x8b);
+}
+
+bool is_file_tar(FILE *f)
+{
+    char buf[6];
+
+    fseek(f, 257, SEEK_SET);
+    if (fread(buf, 1, 5, f) != 5) {
+	    return false;
+    }
+
+    buf[5] = '\0';
+    return (strcmp(buf, "ustar") == 0);
+}
+
+bool is_file_json(FILE *f)
+{
+    int c;
+
+    fseek(f, 0, SEEK_SET);
+    while ((c = fgetc(f)) != EOF) {
+        if (!isspace(c)) {
+            return (c == '{' || c == '[');
+        }
+    }
+
+    return false;
+}
+
+void remove_file(const char *file)
+{
+#ifdef DEBUG_KEEP_FILE
+	CWMP_LOG(ERROR, "Keeping the file [%s] for debugging", file);
+#else
+	remove(file);
+#endif
 }
