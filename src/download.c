@@ -874,22 +874,15 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			// Trigger reboot/soft-reset only in case of its not operator default opconf file,
 			// operator will trigger factory reset to apply it latter, triggering factoryreset
 			// will break the DownloadRPC message flow
-#ifdef ICWMP_ENABLE_OPCONF_SUPPORT
-			if (err == CWMP_OK && pdownload->filetype != DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE) {
-#else
 			if (err == CWMP_OK) {
-#endif
-				if (is_opconf == true) {
-					CWMP_LOG(INFO, "Trigger Soft Factory Reset to apply the opconf");
-					cwmp_factory_reset(true);
-				} else {
+				if (pdownload->filetype == DOWNLOAD_FILETYPE_VENDOR_CONFIG) {
 					cwmp_reboot("VendorConfigApply");
-				}
-				if (error == FAULT_CPE_NO_FAULT) {
-					sleep(70);
-					error = FAULT_CPE_DOWNLOAD_FAIL_COMPLETE_DOWNLOAD;
-					snprintf(err_msg, sizeof(err_msg), "Failed to reboot after config apply");
-					CWMP_LOG(ERROR, "## Failed to reboot after config apply");
+					if (error == FAULT_CPE_NO_FAULT) {
+						sleep(70);
+						error = FAULT_CPE_DOWNLOAD_FAIL_COMPLETE_DOWNLOAD;
+						snprintf(err_msg, sizeof(err_msg), "Failed to reboot after config apply");
+						CWMP_LOG(ERROR, "## Failed to reboot after config apply");
+					}
 				}
 			}
 			break;

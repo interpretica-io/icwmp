@@ -813,7 +813,7 @@ int run_session_end_func(void)
 
 	if (end_session_flag & END_SESSION_FACTORY_RESET) {
 		CWMP_LOG(INFO, "Executing factory reset: end session request");
-		cwmp_factory_reset(false);
+		cwmp_factory_reset();
 		exit(EXIT_SUCCESS);
 	}
 

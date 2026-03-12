@@ -551,16 +551,12 @@ void cwmp_reboot(const char *command_key)
 /*
  * FactoryReset
  */
-void cwmp_factory_reset(bool is_soft_reset)
+void cwmp_factory_reset()
 {
 	int code = 3;
 
 	// Flawfinder: ignore
-	if (is_soft_reset) {
-		code = run_cmd("defaultreset -s", NULL, 0);
-	} else {
-		code = run_cmd("defaultreset", NULL, 0);
-	}
+	code = run_cmd("defaultreset", NULL, 0);
 	if (code == 0) {
 		// Wait before exit to avoid getting restarted by procd
 		sleep(300);

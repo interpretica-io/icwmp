@@ -685,7 +685,7 @@ void cwmp_free_all_list_param_fault(struct list_head *list_param_fault);
 bool folder_exists(const char *path);
 bool file_exists(const char *path);
 void cwmp_reboot(const char *command_key);
-void cwmp_factory_reset(bool is_soft_reset);
+void cwmp_factory_reset();
 int download_file(const char *file_path, const char *url, const char *username, const char *password, const char *interface);
 unsigned int get_file_size(const char *file_name);
 int cwmp_check_image();
