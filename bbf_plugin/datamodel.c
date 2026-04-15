@@ -984,6 +984,58 @@ static int set_manageable_device_notification_limit(char *refparam, struct dmctx
 }
 
 #ifdef ICWMP_ENABLE_VENDOR_EXTN
+static int get_management_server_interface(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
+{
+	char *ifname = NULL;
+
+	dmuci_get_option_value_string("cwmp", "cpe", "default_wan_interface", &ifname);
+
+	return _bbfdm_get_references(ctx, "Device.IP.Interface.", "Name", ifname, value);
+}
+
+static int set_management_server_interface(char *refparam, struct dmctx *ctx, void *data, char *instance, char *value, int action)
+{
+	char *allowed_objects[] = {"Device.IP.Interface.", NULL};
+	struct dm_reference reference = {0};
+
+	bbfdm_get_reference_linker(ctx, value, &reference);
+
+	switch (action) {
+		case VALUECHECK:
+			if (DM_STRLEN(value) == 0)
+				return FAULT_9007;
+
+			if (dm_validate_allowed_objects(ctx, &reference, allowed_objects))
+				return FAULT_9007;
+
+			// Check if the interface is up and running
+			char *ifname = reference.value;
+			json_object *res = NULL;
+
+			dmubus_call("network.interface", "status", UBUS_ARGS{{"interface", ifname, String}}, 1, &res);
+			char *device = dmjson_get_value(res, 1, "l3_device");
+
+			if (!DM_STRLEN(device)) {
+				bbfdm_set_fault_message(ctx, "Interface [%s] not ready for management", ifname);
+				return FAULT_9007;
+			}
+
+			bool ifstatus = false;
+			string_to_bool(dmjson_get_value(res, 1, "up"), &ifstatus);
+
+			if (ifstatus == false) {
+				bbfdm_set_fault_message(ctx, "Interface [%s] not up and running", ifname);
+				return FAULT_9007;
+			}
+
+			return 0;
+		case VALUESET:
+			dmuci_set_value("cwmp", "cpe", "default_wan_interface", reference.value);
+			return 0;
+	}
+	return 0;
+}
+
 static int get_allowed_cr_ip(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
 	struct uci_list *uci_opt_list = NULL;
@@ -1499,6 +1551,7 @@ DMLEAF tManagementServerParams[] = {
 {"ManageableDeviceNotificationLimit", &DMWRITE, DMT_UNINT, get_manageable_device_notification_limit, set_manageable_device_notification_limit, BBFDM_CWMP},
 #ifdef ICWMP_ENABLE_VENDOR_EXTN
 {BBF_VENDOR_PREFIX"AllowedConnectionRequestIP", &DMWRITE, DMT_STRING, get_allowed_cr_ip, set_allowed_cr_ip, BBFDM_CWMP},
+{BBF_VENDOR_PREFIX"Interface", &DMWRITE, DMT_STRING, get_management_server_interface, set_management_server_interface, BBFDM_CWMP},
 #endif
 {0}
 };
