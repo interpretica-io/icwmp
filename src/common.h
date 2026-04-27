@@ -87,11 +87,11 @@
 #define CWMP_BKP_FILE_PERSISTENT "/etc/icwmpd/icwmpd_backup_session.xml"
 #define CWMP_BKP_FILE_OPCONF "/usr_data/userconf/keep.d/tmp/run/icwmpd/icwmpd_backup_session.xml"
 
-#define CWMP_DM_NOTIFY "/var/run/icwmpd/dm_enabled_notify"
-#define CWMP_DM_NOTIFY_MARKER "/var/run/icwmpd/icwmpd_notify_import_marker"
+#define CWMP_NOTIFICATION_DB "/var/run/icwmpd/dm_enabled_notify"
+#define CWMP_NOTIFICATION_DB_TMP_MARKER "/var/run/icwmpd/icwmpd_notify_import_marker"
 
-#define CWMP_DM_NOTIFY_PERSISTENT "/etc/icwmpd/dm_enabled_notify"
-#define CWMP_DM_NOTIFY_MARKER_PERSISTENT "/etc/icwmpd/icwmpd_notify_import_marker"
+#define CWMP_NOTIFICATION_DB_PERSISTENT "/etc/icwmpd/dm_enabled_notify"
+#define CWMP_NOTIFICATION_DB_PERSISTENT_MARKER "/etc/icwmpd/icwmpd_notify_import_marker"
 
 #define CWMP_BOOT_MARKER "/etc/icwmpd/icwmpd_boot_marker"
 

@@ -410,7 +410,7 @@ static void load_notify_values(struct list_head *notify_list)
 		return;
 
 	// cppcheck-suppress cert-MSC24-C
-	FILE *fp = fopen(DM_ENABLED_NOTIFY, "r");
+	FILE *fp = fopen(CWMP_NOTIFICATION_DB, "r");
 	if (fp == NULL)
 		return;
 
@@ -458,7 +458,7 @@ static void apply_notify_values(struct list_head *notify_list)
 		return;
 
 	// cppcheck-suppress cert-MSC24-C
-	FILE *fp = fopen(DM_ENABLED_NOTIFY, "w");
+	FILE *fp = fopen(CWMP_NOTIFICATION_DB, "w");
 	if (fp == NULL)
 		return;
 
@@ -560,10 +560,10 @@ void cwmp_update_enabled_notify_file(void)
 	FILE *fp = NULL;
 
 	LIST_HEAD(list_notify_params);
-	remove(DM_ENABLED_NOTIFY);
+	remove(CWMP_NOTIFICATION_DB);
 
 	// cppcheck-suppress cert-MSC24-C
-	fp = fopen(DM_ENABLED_NOTIFY, "a");
+	fp = fopen(CWMP_NOTIFICATION_DB, "a");
 	if (fp == NULL)
 		return;
 
@@ -586,7 +586,7 @@ void load_custom_notify_json(void)
 		return;
 
 	// Check for custom notification success import marker
-	if (file_exists(NOTIFY_MARKER) == true)
+	if (file_exists(CWMP_NOTIFICATION_DB_PERSISTENT_MARKER) == true)
 		return;
 
 	CWMP_MEMSET(&bbuf, 0, sizeof(struct blob_buf));
@@ -596,7 +596,7 @@ void load_custom_notify_json(void)
 	if (blobmsg_add_json_from_file(&bbuf, cwmp_ctx.conf.custom_notify_json) == false) {
 		CWMP_LOG(WARNING, "The file %s is not a valid JSON file", cwmp_ctx.conf.custom_notify_json);
 		blob_buf_free(&bbuf);
-		creat(RUN_NOTIFY_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+		creat(CWMP_NOTIFICATION_DB_TMP_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 		return;
 	}
 
@@ -609,7 +609,7 @@ void load_custom_notify_json(void)
 	if (tb_notif[0] == NULL) {
 		CWMP_LOG(WARNING, "The JSON file %s doesn't contain a notify parameters list", cwmp_ctx.conf.custom_notify_json);
 		blob_buf_free(&bbuf);
-		creat(RUN_NOTIFY_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+		creat(CWMP_NOTIFICATION_DB_TMP_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 		return;
 	}
 
@@ -640,7 +640,7 @@ void load_custom_notify_json(void)
 	cwmp_set_parameter_attributes_list(&notification_list_head);
 	cwmp_free_all_dm_parameter_list(&notification_list_head);
 
-	creat(RUN_NOTIFY_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+	creat(CWMP_NOTIFICATION_DB_TMP_MARKER, S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 	cwmp_ctx.custom_notify_active = true;
 }
 
@@ -691,7 +691,7 @@ int check_value_change(void)
 	int notification = 0;
 
 	// cppcheck-suppress cert-MSC24-C
-	fp = fopen(DM_ENABLED_NOTIFY, "r");
+	fp = fopen(CWMP_NOTIFICATION_DB, "r");
 	if (fp == NULL)
 		return notif_ret;
 

@@ -513,12 +513,12 @@ void cwmp_reboot(const char *command_key)
 		}
 	}
 
-	if (file_exists(CWMP_DM_NOTIFY)) {
-		copy_file(CWMP_BKP_FILE, CWMP_DM_NOTIFY_PERSISTENT);
+	if (file_exists(CWMP_NOTIFICATION_DB)) {
+		copy_file(CWMP_NOTIFICATION_DB, CWMP_NOTIFICATION_DB_PERSISTENT);
 	}
 
-	if (file_exists(CWMP_DM_NOTIFY_MARKER)) {
-		copy_file(CWMP_BKP_FILE, CWMP_DM_NOTIFY_MARKER_PERSISTENT);
+	if (file_exists(CWMP_NOTIFICATION_DB_TMP_MARKER)) {
+		copy_file(CWMP_NOTIFICATION_DB_TMP_MARKER, CWMP_NOTIFICATION_DB_PERSISTENT_MARKER);
 	}
 
 	// Set last_reboot_cause to 'RemoteReboot' because the upcoming reboot will be initiated by CWMP Reboot RPC

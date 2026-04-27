@@ -383,7 +383,7 @@ void start_cwmp_session(void)
 	 * Value changes
 	 */
 	if (!cwmp_ctx.session->session_status.is_heartbeat) {
-		if (file_exists(DM_ENABLED_NOTIFY)) {
+		if (file_exists(CWMP_NOTIFICATION_DB)) {
 			int is_notify = 0;
 
 			if (!event_exist_in_list(EVENT_IDX_4VALUE_CHANGE))
@@ -393,7 +393,7 @@ void start_cwmp_session(void)
 				cwmp_ctx.custom_notify_active = false;
 		}
 
-		if (!file_exists(DM_ENABLED_NOTIFY) || cwmp_ctx.custom_notify_active) {
+		if (!file_exists(CWMP_NOTIFICATION_DB) || cwmp_ctx.custom_notify_active) {
 			cwmp_ctx.custom_notify_active = false;
 			cwmp_update_enabled_notify_file();
 		}

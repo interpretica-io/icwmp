@@ -35,9 +35,6 @@ extern struct list_head list_value_change;
 extern struct list_head list_param_obj_notify;
 extern struct uloop_timeout check_notify_timer;
 
-#define DM_ENABLED_NOTIFY "/var/run/icwmpd/dm_enabled_notify"
-#define NOTIFY_MARKER "/etc/icwmpd/icwmpd_notify_import_marker"
-#define RUN_NOTIFY_MARKER "/var/run/icwmpd/icwmpd_notify_import_marker"
 void cwmp_update_enabled_notify_file(void);
 int check_value_change(void);
 void sotfware_version_value_change(struct transfer_complete *p);

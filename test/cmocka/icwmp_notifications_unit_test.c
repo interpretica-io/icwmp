@@ -52,7 +52,7 @@ static int check_notify_file(char *param, int *ret_notification)
 	FILE *fp;
 	int nbre_iterations = 0;
 	char buf[1280];
-	fp = fopen(DM_ENABLED_NOTIFY, "r");
+	fp = fopen(CWMP_NOTIFICATION_DB, "r");
 	if (fp == NULL)
 		return nbre_iterations;
 	while (fgets(buf, 1280, fp) != NULL) {
