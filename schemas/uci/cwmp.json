@@ -49,10 +49,31 @@
         },
         {
           "name": "dhcp_discovery",
+          "type": "boolean",
+          "required": "no",
+          "default": "0",
+          "description": "If set to **1**, the CPE will use the ACS URL received from the DHCP server via Option 43 instead of the statically configured **url**."
+        },
+        {
+          "name": "dhcp_url",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "if set to **enable**, the CPE will get the url of ACS from DHCP server Option 43."
+          "description": "The URL of the ACS server received from the DHCP server via Option 43. Updated automatically by the udhcpc hook script when **dhcp_discovery** is enabled."
+        },
+        {
+          "name": "dhcp_retry_min_wait_interval",
+          "type": "uinteger",
+          "required": "no",
+          "default": "",
+          "description": "Minimum session retry wait interval (seconds) received from the DHCP server via Option 43 sub-option 10. Overrides **retry_min_wait_interval** when **dhcp_discovery** is enabled."
+        },
+        {
+          "name": "dhcp_retry_interval_multiplier",
+          "type": "uinteger",
+          "required": "no",
+          "default": "",
+          "description": "Session retry interval multiplier received from the DHCP server via Option 43 sub-option 11. Overrides **retry_interval_multiplier** when **dhcp_discovery** is enabled."
         },
         {
           "name": "compression",
@@ -97,18 +118,25 @@
           "description": "if set to **1**, disables the http 100 continue behaviour."
         },
         {
-          "name": "dhcp_url",
-          "type": "string",
+          "name": "heartbeat_enable",
+          "type": "boolean",
           "required": "no",
-          "default": "",
-          "description": "the **url** of ACS server received from the DHCP server via Option 43. This parameter is automatically updated by daemon, When **'dhcp_discovery'** option is enabled."
+          "default": "0",
+          "description": "If set to **1**, enables the periodic heartbeat Inform (event **14 HEARTBEAT**)."
         },
         {
-          "name": "ip_version",
+          "name": "heartbeat_interval",
+          "type": "uinteger",
+          "required": "no",
+          "default": "30",
+          "description": "Interval in seconds between heartbeat Inform messages. Only used when **heartbeat_enable** is set."
+        },
+        {
+          "name": "heartbeat_time",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "IP version of ConnectionRequestURL"
+          "description": "Absolute time reference for the first heartbeat Inform. Only used when **heartbeat_enable** is set."
         },
         {
           "name": "get_rpc_methods",
@@ -258,6 +286,13 @@
           "description": "Size of the log file. The default value is **102400**."
         },
         {
+          "name": "log_to_syslog",
+          "type": "boolean",
+          "required": "no",
+          "default": "",
+          "description": "If set to **1**, the cwmp log will be appended to busybox syslog."
+        },
+        {
           "name": "userid",
           "type": "string",
           "required": "no",
@@ -293,6 +328,13 @@
           "description": "CPE Connection request URI path"
         },
         {
+          "name": "cr_timeout",
+          "type": "uinteger",
+          "required": "no",
+          "default": "",
+          "description": "Number of seconds to wait for a connection request to complete before timing out."
+        },
+        {
           "name": "instance_mode",
           "type": "string",
           "required": "no",
@@ -321,27 +363,6 @@
           "description": "Represents the number of seconds that should be used by the ACS as the amount of time to wait before timing out a CWMP session due to the CPE not responding."
         },
         {
-          "name": "notification",
-          "type": "boolean",
-          "required": "no",
-          "default": "",
-          "description": "If set to **1**, it enables the notification feature."
-        },
-        {
-          "name": "exec_download",
-          "type": "boolean",
-          "required": "no",
-          "default": "",
-          "description": "If set to **1**, Specifies if Download method is executed."
-        },
-        {
-          "name": "log_to_syslog",
-          "type": "boolean",
-          "required": "no",
-          "default": "",
-          "description": "If set to **1**, the cwmp log will be appended to busybox syslog."
-        },
-        {
           "name": "periodic_notify_enable",
           "type": "boolean",
           "required": "no",
@@ -356,11 +377,46 @@
           "description": "Interval in sec to check for value change notifications"
         },
         {
+          "name": "active_notif_throttle",
+          "type": "uinteger",
+          "required": "no",
+          "default": "0",
+          "description": "Minimum time in seconds between consecutive active-notification Inform messages. A value of 0 disables throttling."
+        },
+        {
+          "name": "md_notif_limit",
+          "type": "uinteger",
+          "required": "no",
+          "default": "",
+          "description": "Maximum number of manageable device notification entries reported in a single Inform."
+        },
+        {
+          "name": "schedule_reboot",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Absolute datetime of a pending scheduled reboot. Written and cleared by icwmpd internally; do not set manually."
+        },
+        {
+          "name": "delay_reboot",
+          "type": "integer",
+          "required": "no",
+          "default": "",
+          "description": "Delay in seconds before executing a pending reboot. Written and cleared by icwmpd internally; do not set manually."
+        },
+        {
           "name": "custom_notify_json",
           "type": "string",
           "required": "no",
           "default": "",
           "description": "Define absolute path of the JSON containing parameters on which notification get enabled as per the definition. See readme for examples."
+        },
+        {
+          "name": "forced_inform_json",
+          "type": "string",
+          "required": "no",
+          "default": "",
+          "description": "Absolute path of a JSON file defining additional forced-inform parameters. See notification documentation for the file format."
         },
         {
           "name": "force_ipv4",
@@ -370,25 +426,32 @@
           "description": "If set to 1, it forces the connectivity over v4 IP address."
         },
         {
+          "name": "clock_sync_timeout",
+          "type": "uinteger",
+          "required": "no",
+          "default": "",
+          "description": "Number of seconds to wait for system clock to be synchronized before starting the first CWMP session."
+        },
+        {
           "name": "KeepConfig",
           "type": "boolean",
           "required": "no",
           "default": "1",
-          "description": "This values passes to opconf for handling config, check opconf documentation"
+          "description": "Runtime state flag written by icwmp during opconf-variant firmware upgrades. When 1 (default), user-scoped configuration is preserved. Set to 0 by the UPGRADE-WITH-NOCONF download file type. Only relevant when ICWMP_ENABLE_OPCONF_SUPPORT is enabled."
         },
         {
           "name": "KeepOpConf",
           "type": "boolean",
           "required": "no",
           "default": "1",
-          "description": "This values passes to opconf for handling config, check opconf documentation"
+          "description": "Runtime state flag written by icwmp during opconf-variant firmware upgrades. When 1 (default), operator configuration is preserved across upgrades. Only relevant when ICWMP_ENABLE_OPCONF_SUPPORT is enabled."
         },
         {
           "name": "ConfigScope",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "This values passes to opconf for handling config, check opconf documentation"
+          "description": "Runtime state flag written by icwmp during opconf-variant firmware upgrades. Specifies the configuration scope to preserve: UserOnly (set by UPGRADE-WITH-USERCONF) or All (set by UPGRADE-WITH-FULLCONF). Only relevant when ICWMP_ENABLE_OPCONF_SUPPORT is enabled."
         },
         {
           "name": "disable_datatype_check",

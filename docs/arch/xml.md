@@ -11,7 +11,7 @@ The type of the array xml_nodes_data is __xml_node_data__ :
  
 ```mermaid
 classDiagram
-class cwmp {
+class xml_node_data {
 	node_ms: integer
 	tag_node_ref: integer
 	tag_list_name: string
@@ -148,7 +148,7 @@ class xml_tag_validation {
 - min: integer used to validate if value is in a range
 - max: integer used to validate if value is in a range
 
-For each XM node, **validate_xml_node_opaque_value** function is called. It find find suitable validation elemeent in **validations** array by the tag_name attribute, then it calls the right validation function basing on the validation_type attribute.
+For each XML node, **validate_xml_node_opaque_value** function is called. It finds the suitable validation element in **validations** array by the tag_name attribute, then it calls the right validation function basing on the validation_type attribute.
 
 If the node is not validated it returns 9003 error.
 

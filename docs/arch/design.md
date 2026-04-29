@@ -57,8 +57,8 @@ class cwmp {
 | heart_session | boolean attribute | This attribute is used to check if the running session is a Heartbeat session. ||
 | diag_session | boolean attribute | This  attribute is used to check if the running session contains the event '8 DIAGNOSTICS COMPLETE' ||
 | event_id | integer attribute | is used by the app to store the number of events in the running session. ||
-| cr_socket_des | integer attribute | This attribute contains the id of the socket used by the CR. ||
-| pide_file | File type attribute | This file used by the app in order to garantuate a single app instance running. ||
+| cr_socket_desc | integer attribute | This attribute contains the id of the socket used by the CR. ||
+| pid_file | File type attribute | This file used by the app in order to guarantee a single app instance running. ||
 | deviceid | deviceid structure | This struct contains the device information important attributes values. like ManufacturerOUI, Manufacturer, SerialNumber, ProductClass, SoftwareVersion. | |
 | session | session structure | This structure contains attributes related to the running session. ||
 
@@ -178,9 +178,9 @@ Runtime events, while handling RPC calls below events gets added in the list:
 
 | Event    | Description of the event |
 | -------- | ------------------------ |
-| 3 SHEDULED | for ScheduleInform method |
+| 3 SCHEDULED | for ScheduleInform method |
 | 7 TRANSFER COMPLETE| in the call of Download, Upload |
-| 8 DIAGNOSTIC COMPLETE | after completing diagnostic execution triggered by the ACS |
+| 8 DIAGNOSTICS COMPLETE | after completing diagnostic execution triggered by the ACS |
 | 11 DU STATE CHANGE COMPLETE| after completing DU request execution triggered by the ACS |
 
 Periodic events:
@@ -221,7 +221,7 @@ The backup session feature in icwmp is used to store data that should be conserv
 - autonomous change du state
 - du state change complete
 
-This data is stored in xml format in the file  `/etc/icwmpd/icwmpd_backup_session.xml`.
+This data is stored in xml format in the file  `/var/run/icwmpd/icwmpd_backup_session.xml`.
 
 The data is loaded by calling the function `cwmp_load_saved_session` at the start of the icwmp application.
 
@@ -235,7 +235,7 @@ For each kind of backup session data, there are insert functions that call `buil
 
 ### NOTE:
 This backup session feature has been limited to soft reboot and system upgrade, thus in case of power cycle or hard reboot, icwmp can not store the
-data in `/etc/icwmpd/icwmpd_backkup_session.xml`. Due to this limitation there is a chance that icwmp may send wrong event or not send an expected
+data in `/var/run/icwmpd/icwmpd_backup_session.xml`. Due to this limitation there is a chance that icwmp may send wrong event or not send an expected
 event in the first inform message after power up. For e.g: icwmp after power cycle may send `0 BOOTSTRAP` event even though it connects the same ACS.
 
 So, to avoid this problem a compile time flag `PERSIST_BACKUP_SESSION_EVENTS` has been added, by enabling this flag icwmp will store the backup session
@@ -248,5 +248,5 @@ better to disable this feature because after exceeding the write limit, flash co
 
 ## UCI and config mangement
 
-- [UCI](./docs/api/uci/cwmp.md)
-- [UBUS](./docs/api/uci/tr069.md)
+- [UCI](../api/uci/cwmp.md)
+- [UBUS](../api/ubus/tr069.md)

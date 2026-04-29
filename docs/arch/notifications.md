@@ -40,7 +40,7 @@ The following decribe the algorithm of the function **update_notifications_list*
 ```mermaid
 flowchart TD
     A[Iterate notifications list => param_iter notif_iter] --> B{param_name == param_iter <br> && <br> notification != notif_iter}
-    B -- no --> C{param_iter is suboject of param_name}
+    B -- no --> C{param_iter is subobject of param_name}
     B -- yes --> D[Delete param_iter from the notifications list]
     C -- no --> E{End iterations?}
     C -- yes --> F[update_ret = false]
@@ -53,7 +53,7 @@ Two input arguments are present: the parameter name and the notification.
 
 update_ret is the output value to indicate if notification value needs to be updated in the uci list. Its default value is true.
 
-All parameters under all present notifcations list are iterated one by one. While iterating all sub-parameters of the input parameter that has notification different from the input are deleted from their list.
+All parameters under all present notifications list are iterated one by one. While iterating all sub-parameters of the input parameter that has notification different from the input are deleted from their list.
 
 false value is affected to update_ret only if the parameter_name parameter is subobject of already existing object and with the same requested notification.
 
@@ -105,11 +105,11 @@ The function trigger an iteration of parameters under the requested parameter pa
 
 '4 VALUE CHANGE' event is a CWMP event that is used to notify the ACS that an important parameter value changed. Such events are sent in an Inform message to the ACS with the corresponding parameters and values. 
 
-In icwmp parameter value change is detect by permenant check parameters (with enabled notifications) values according to their last values. Last parameters with enabled notification values are stored in JSON lines in the /etc/icwmpd/dm_enabled_notify file. 
+In icwmp parameter value change is detect by permanent check parameters (with enabled notifications) values according to their last values. Last parameters with enabled notification values are stored in JSON lines in the /etc/icwmpd/dm_enabled_notify file. 
 
 The process to detect the parameters that has positive notifications values is done with the function **check_value_change**. Important parameters that are detected that their values changed are amended to the list **list_value_change**.
 
-As soon as a parameter value si changed by the ACS or after check_value_change process is done, the /etc/icwmpd/dm_enabled_notify file needs to be updated according to last parameters values. This process is done with the function **cwmp_update_enabled_notify_file**.
+As soon as a parameter value is changed by the ACS or after check_value_change process is done, the /etc/icwmpd/dm_enabled_notify file needs to be updated according to last parameters values. This process is done with the function **cwmp_update_enabled_notify_file**.
 
 Next sections describes those two features in notifications in icwmp:
 
@@ -136,9 +136,9 @@ flowchart TD
 	F -- no --> H
 ```
 
-The algorithm starts by get actual values of all leaf parameters (**list_notify_params**)that are under all parameters with enabled notifications whether fored notification parameters or parameters notifications set by the ACS with SetParameterAttributes.
+The algorithm starts by get actual values of all leaf parameters (**list_notify_params**)that are under all parameters with enabled notifications whether forced notification parameters or parameters notifications set by the ACS with SetParameterAttributes.
 
-After that the function starts parsing the /etc/icwmpd/dm_enabled_notify file, that contains old leaf parameters values, line by line. Each line is a JSON object similar to **{"parameter":"Device.WiFi.SSID.1.SSID","notification":2,"type":"xsd:string","value":"60"}**. This JSON object contains the parameter name, its notification and its recent value. In the next step, it gets the actual value of the parameter from the list **list_notify_params**. Then it compares two values : actual one and recent one. If it's changed so the notification value is amended (with OR operator) to the notif_ret integer (initialised with 0), and in addition the parameter and its actual value is amended to the lis_value_change list.
+After that the function starts parsing the /etc/icwmpd/dm_enabled_notify file, that contains old leaf parameters values, line by line. Each line is a JSON object similar to **{"parameter":"Device.WiFi.SSID.1.SSID","notification":2,"type":"xsd:string","value":"60"}**. This JSON object contains the parameter name, its notification and its recent value. In the next step, it gets the actual value of the parameter from the list **list_notify_params**. Then it compares two values : actual one and recent one. If it's changed so the notification value is amended (with OR operator) to the notif_ret integer (initialised with 0), and in addition the parameter and its actual value is amended to the list_value_change list.
 
 In the end of the algorithm notif_ret value is returned by the function.
 

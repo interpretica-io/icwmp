@@ -61,17 +61,32 @@ uci commit cwmp
     
     icwmpd gets the datamodel from the DUT via ubus using bbfdmd, and also it registers `tr069` ubus namespace to expose some debug and cwmp client rpc funtionalities, so it is required to start it after starting `ubusd` and `bbfdmd`.
 
-## Important topics
-* [icwmp design](./docs/arch/design.md)
+## Documentation
+
+### Architecture
+* [Design overview](./docs/arch/design.md)
+* [CWMP session lifecycle](./docs/arch/session.md)
+* [Notification internals](./docs/arch/notifications.md)
+* [XML mechanism](./docs/arch/xml.md)
+
+### Guides
 * [Concepts & Workflow](./docs/guide/workflow.md)
-* [Provisioning via DHCP](./docs/guide/dhcp_provisioning.md)
-* [HTTPS configuration guide](./docs/guide/https_config.md)
-* [Handling of SPV and service restart](./docs/guide/spv_restart.md)
-* [Inform and notification management](./docs/guide/notification.md)
-* [Manageable devices and Gateway Information (TR069 - Annex F)](./docs/guide/annex_f.md)
 * [Supported RPC Methods](./docs/guide/supported_rpc.md)
+* [Inform and notification management](./docs/guide/notification.md)
+* [Provisioning via DHCP](./docs/guide/dhcp_provisioning.md)
+* [Dual stack IP (IPv4/IPv6)](./docs/guide/dual_stack_ip.md)
+* [HTTPS configuration](./docs/guide/https_config.md)
+* [Handling of SPV and service restart](./docs/guide/spv_restart.md)
+* [Manageable devices and Gateway Information (TR-069 Annex F)](./docs/guide/annex_f.md)
 * [UBUS methods](./docs/guide/ubus_method.md)
-* [Command Line Interface](./docs/guide/cli.md)
+* [Command line interface](./docs/guide/cli.md)
+
+### API Reference
+* [UCI configuration — cwmp](./docs/api/uci/cwmp.md)
+* [UBUS schema — tr069](./docs/api/ubus/tr069.md)
+
+### Specification
+* [TR-069 compliance notes](./docs/spec/spec.md)
 
 ## Dependencies
 

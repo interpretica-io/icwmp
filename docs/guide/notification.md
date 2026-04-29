@@ -87,7 +87,7 @@ To fulfill the requirement of forced active notification parameters, `icwmpd` in
 So, Creation of any other type of notification on the above parameters results in a cwmp fault 9009.
 
 
-Along with this `icwmpd` support configuration of notification parameters using a JSON file. Users can include this json file in there firmware to override the existing notification parameters, or add new notifications from the firmware itself.
+Along with this `icwmpd` support configuration of notification parameters using a JSON file. Users can include this json file in their firmware to override the existing notification parameters, or add new notifications from the firmware itself.
 
 
 Below is the schema/format of the JSON file:

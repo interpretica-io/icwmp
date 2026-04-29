@@ -6,7 +6,7 @@ IPv4/IPv6 switch is done automatically in icwmp client. The CPE checks what's th
 - if IPv6 is disabled in the CPE side, so the CPE will automatically switch to IPv4 as IP protocol for the communication with the ACS side.
 - If the CPE is not able to communicate with the ACS using IPv6, so it switches automatically to IPv4 as an IP protocol.
 
-This check is done in the beginng of the CWMP session respecting the following algorithm:
+This check is done in the beginning of the CWMP session respecting the following algorithm:
 
 ```mermaid
 flowchart TD
@@ -14,7 +14,7 @@ flowchart TD
 	B -- no -->C[Select IPv4]
 	B -- yes -->D[send an empty HTTP Request to the ACS side]
 	D -->E{get response}
-	E -- succes response -->F[Select IPv6]
+	E -- success response -->F[Select IPv6]
 	E -- fail response -->C
 ```
 

@@ -963,7 +963,7 @@
                       <div class="td_row_odd">1</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">This values passes to opconf for handling config, check opconf documentation</div>
+                      <div class="td_row_odd">Runtime state flag written by icwmp during opconf-variant firmware upgrades. When 1 (default), user-scoped configuration is preserved. Set to 0 by the <strong>UPGRADE-WITH-NOCONF</strong> download file type. Only relevant when <strong>ICWMP_ENABLE_OPCONF_SUPPORT</strong> is enabled.</div>
                     </td>
                   </tr>
                   <tr>
@@ -980,7 +980,7 @@
                       <div class="td_row_even">1</div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">This values passes to opconf for handling config, check opconf documentation</div>
+                      <div class="td_row_even">Runtime state flag written by icwmp during opconf-variant firmware upgrades. When 1 (default), operator configuration is preserved across upgrades. Only relevant when <strong>ICWMP_ENABLE_OPCONF_SUPPORT</strong> is enabled.</div>
                     </td>
                   </tr>
                   <tr>
@@ -997,7 +997,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">This values passes to opconf for handling config, check opconf documentation</div>
+                      <div class="td_row_odd">Runtime state flag written by icwmp during opconf-variant firmware upgrades. Specifies the configuration scope to preserve: <strong>UserOnly</strong> (set by UPGRADE-WITH-USERCONF) or <strong>All</strong> (set by UPGRADE-WITH-FULLCONF). Only relevant when <strong>ICWMP_ENABLE_OPCONF_SUPPORT</strong> is enabled.</div>
                     </td>
                   </tr>
                   <tr>
