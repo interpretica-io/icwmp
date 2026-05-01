@@ -490,6 +490,7 @@ static void load_download(mxml_node_t *tree)
 	bkp_xml_download.id = &download_request->id;
 	load_xml_node_data(BKP_DOWNLOAD, tree, &bkp_xml_download);
 
+	download_request->filetype = get_download_filetype(download_request->file_type);
 	download_request->handler_timer.cb = cwmp_start_download;
 
 	list_for_each (ilist, &(list_download)) {
@@ -541,6 +542,7 @@ static void load_schedule_download(mxml_node_t *tree)
 	bkp_xml_sched_download.id = &download_request->id;
 	load_xml_node_data(BKP_SCHED_DOWNLOAD, tree, &bkp_xml_sched_download);
 
+	download_request->filetype = get_download_filetype(download_request->file_type);
 	list_for_each (ilist, &(list_schedule_download)) {
 		idownload_request = list_entry(ilist, struct download, list);
 		if (idownload_request->timewindowstruct[0].windowstart > download_request->timewindowstruct[0].windowstart) {

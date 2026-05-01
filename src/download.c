@@ -481,6 +481,7 @@ int cwmp_apply_opconf(char *filepath, enum download_filetypes filetype)
 		err = -1;
 	}
 
+	CWMP_LOG(DEBUG, "Opconf install type %d, status [%s]", filetype, status);
 	blob_buf_free(&b);
 	FREE(status);
 
@@ -1075,7 +1076,7 @@ void cwmp_start_download(struct uloop_timeout *timeout)
 	pdownload = container_of(timeout, struct download, handler_timer);
 
 	char *download_file_name = get_file_name_by_download_url(pdownload->url);
-	CWMP_LOG(INFO, "Launch download file %s", pdownload->url);
+	CWMP_LOG(INFO, "Launch download file %s, filetype [%d]", pdownload->url, pdownload->filetype);
 	error = cwmp_launch_download(pdownload, download_file_name, TYPE_DOWNLOAD, &ptransfer_complete);
 	sleep(3);
 	if (error != FAULT_CPE_NO_FAULT) {
