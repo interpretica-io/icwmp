@@ -80,6 +80,7 @@ uci commit cwmp
 * [Manageable devices and Gateway Information (TR-069 Annex F)](./docs/guide/annex_f.md)
 * [UBUS methods](./docs/guide/ubus_method.md)
 * [Command line interface](./docs/guide/cli.md)
+* [ACS discovery over PPPoE](./docs/guide/acs_url_discovery_pppoe.md)
 
 ### API Reference
 * [UCI configuration — cwmp](./docs/api/uci/cwmp.md)
