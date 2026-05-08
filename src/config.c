@@ -98,6 +98,34 @@ static void global_conf_init()
 	launch_reboot_methods();
 }
 
+static void get_interface_proto_cb(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
+{
+	char **proto = (char **)req->priv;
+	if (proto == NULL)
+		return;
+
+	struct blob_attr *tb[1] = {0};
+	struct blobmsg_policy p[1] = {
+			{ "proto", BLOBMSG_TYPE_STRING }
+	};
+
+	if (msg == NULL)
+		return;
+
+	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
+
+	if (!tb[0])
+		return;
+
+	char *protocol = blobmsg_get_string(tb[0]);
+	if (!CWMP_STRLEN(protocol))
+		return;
+
+	*proto = CWMP_STRDUP(protocol);
+
+	CWMP_LOG(DEBUG, "CWMP IFACE - interface: %s has proto: %s", cwmp_ctx.conf.default_wan_iface, *proto);
+}
+
 void cwmp_config_load()
 {
 	int error;
@@ -127,7 +155,7 @@ void cwmp_config_load()
 					set_uci_path_value(NULL, "cwmp.acs.dhcp_discovery", "1");
 				}
 
-				// Renew DHCP lease
+				// Renew DHCP lease or send DHCP inform
 				if (CWMP_STRLEN(cwmp_ctx.conf.default_wan_iface) != 0) {
 					struct blob_buf b = {0};
 
@@ -135,8 +163,24 @@ void cwmp_config_load()
 					blob_buf_init(&b, 0);
 					blobmsg_add_string(&b, "interface", cwmp_ctx.conf.default_wan_iface);
 
-					icwmp_ubus_invoke("network.interface", "renew", b.head, NULL, NULL);
+					// Identify proto
+					char *proto = NULL;
+					icwmp_ubus_invoke("network.interface", "status", b.head, get_interface_proto_cb, &proto);
+
+					if (CWMP_STRCMP(proto, "pppoe") == 0) {
+						if (file_exists(PPPOE_ACS_UPDATE_SCRIPT)) {
+							char cmd[BUF_SIZE_256] = {0};
+							snprintf(cmd, sizeof(cmd), "%s %s", PPPOE_ACS_UPDATE_SCRIPT, cwmp_ctx.conf.default_wan_iface);
+							run_cmd(cmd, NULL, 0);
+							CWMP_LOG(DEBUG, "Discovering ACS over PPPoE interface : %s", cwmp_ctx.conf.default_wan_iface);
+						}
+					} else {
+						// Renew DHCP lease
+						icwmp_ubus_invoke("network.interface", "renew", b.head, NULL, NULL);
+					}
+
 					blob_buf_free(&b);
+					FREE(proto);
 				}
 
 				// Reset start time

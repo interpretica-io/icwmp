@@ -70,3 +70,42 @@ After writing, the script commits the UCI changes via `ubus call uci commit '{"c
 !!! note
 
     If in any time ACS configures `Device.ManagementServer.URL` then DHCP discovery is disabled automatically.
+
+## Retry when a DHCP-discovered ACS is unreachable
+
+This retry logic runs in two situations:
+
+- **Daemon startup** — `cwmp_config_load()` is called once from `cwmp_init()` and blocks until an HTTP connection to the ACS succeeds.
+- **After a session failure** — `cwmp_config_load()` is called again at the start of each retry attempt when the previous TR-069 session ended with failure.
+
+In both cases, if `cwmp.acs.dhcp_url` is set and the connection to it fails for **300 seconds**, icwmpd assumes the provisioned URL is stale and attempts to obtain a fresh one:
+
+1. If `dhcp_discovery` was disabled, it is re-enabled so the next DHCP event will be processed.
+2. The respective interface's protocol is determined via `ubus call network.interface status`.
+3. **For DHCP interfaces** — icwmpd calls `ubus call network.interface renew` to trigger an immediate DHCP lease renewal. The udhcpc client re-runs its user hooks, including `udhcpc_icwmp_opt43.user`, which parses the new option 43 and writes any updated ACS URL and retry parameters back to UCI. icwmpd then picks up the updated configuration on its next config reload.
+4. The 300-second timeout resets after the renewal request, and the cycle repeats until a reachable ACS URL is discovered.
+
+```
+icwmpd startup  OR  session failure retry
+    │
+    ├─ cwmp.acs.dhcp_url set? ──No──► connect to cwmp.acs.url (static)
+    │
+    Yes
+    │
+    ▼
+try HTTP connection to dhcp_url
+    │
+    ├─ OK ──► proceed with TR-069 session; disable dhcp_discovery
+    │
+    └─ fail for 300 s
+           │
+           ├─ re-enable dhcp_discovery if needed
+           │
+           ├─ proto == dhcp ──► ubus network.interface renew
+           │                        │
+           │                        └─► udhcpc re-runs opt43 hook
+           │                                │
+           │                                └─► new dhcp_url written to UCI
+           │
+           └─ reset 300 s timer, retry
+```

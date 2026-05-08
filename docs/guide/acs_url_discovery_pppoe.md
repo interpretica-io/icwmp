@@ -5,8 +5,8 @@
 
 |                    |                                              |
 |--------------------|----------------------------------------------|
-| **Standard**       | Broadband Forum TR-069                       |
-| **Version**        | 1.0 — May 2026                               |
+| **Standard**       | Broadband Forum TR-069, TR-044               |
+| **Version**        | 1.1 — May 2026                               |
 | **Prepared by**    | Suvendhu Hansa                               |
 
 ---
@@ -27,14 +27,17 @@
 ## 1. Overview
 
 This document describes ACS (Auto-Configuration Server) URL discovery for TR-069-compliant
-CPE devices operating over a PPPoE WAN interface. The feature follows the TR-069 requirement
-for **post-IP bootstrap**, where a device that has already obtained an IP address through
-IPCP must use **DHCPINFORM** — rather than **DHCPDISCOVER** — to retrieve additional
-configuration options such as the ACS URL from a DHCP server.
+CPE devices operating over a PPPoE WAN interface. The feature implements the requirement
+defined in **TR-044 §4.1.4**, which mandates that a CPE operating over PPPoE must send a
+**DHCPINFORM** — rather than DHCPDISCOVER — to retrieve the ACS URL from a DHCP server,
+since the IP address has already been assigned via IPCP (post-IP bootstrap).
 
 A custom C utility (`pppoe-acs-discover`) constructs and transmits a compliant DHCPINFORM
 packet carrying DHCP **Option 60** (Vendor Class Identifier set to `dslforum.org`) and
-requesting **Option 43** (Vendor Encapsulated Options containing the ACS URL).
+requesting **Option 43** (Vendor Encapsulated Options containing the ACS URL). A companion
+shell utility (`pppoe-acs-update.sh`) handles interface parameter extraction, invokes
+`pppoe-acs-discover`, and writes the discovered values to UCI. It is called by both the
+interface hotplug and directly by `icwmpd` when re-discovery is needed at runtime.
 
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
@@ -66,7 +69,27 @@ discover its management endpoint.
 
 ---
 
-### 2.2 Post-IP Bootstrap — Sequence Diagram
+### 2.2 TR-044 §4.1.4 — DHCPINFORM Requirement over PPPoE
+
+**TR-044** (*TR-069 CPE WAN Management Protocol — Provisions for DSL Forum CPE*) §4.1.4
+specifically addresses ACS URL discovery for CPE devices whose WAN IP is assigned via
+PPPoE/IPCP rather than native DHCP. The section requires that such CPE:
+
+- **SHALL** send a **DHCPINFORM** message (RFC 2131 §4.4.3) populated with the
+  IPCP-assigned address in `ciaddr` to request additional provisioning parameters from
+  the DHCP server.
+- **SHALL** include **Option 60** set to the vendor class identifier `dslforum.org` to
+  identify itself as a TR-069-capable CPE to the server.
+- **SHALL** request **Option 43** (Vendor Encapsulated Options) via the Parameter Request
+  List (Option 55) to retrieve the ACS URL and associated retry parameters.
+
+This requirement distinguishes the PPPoE case from the standard DHCP case: because no
+DHCP lease cycle takes place, the CPE cannot rely on the udhcpc hook receiving Option 43
+in a DHCP offer. It must initiate the DHCPINFORM independently after IPCP completes.
+
+---
+
+### 2.3 Post-IP Bootstrap — Sequence Diagram
 
 ```
   CPE  ·  pppoe-wan (10.102.95.100)           Server  ·  ppp0 (10.102.95.1)
@@ -101,7 +124,7 @@ discover its management endpoint.
 
 ---
 
-### 2.3 DHCP Option 43 — TLV Byte Layout
+### 2.4 DHCP Option 43 — TLV Byte Layout
 
 Option 43 wraps the ACS URL in a TLV (Type-Length-Value) sub-option:
 
@@ -358,8 +381,9 @@ dnsmasq-dhcp: sent size: 12  option: 60  vendor-class  dslforum.org
 
 ### 7.1 End-to-End Hotplug Integration
 
-The hotplug script (`20-pppoe-acs-discovery`) fires automatically when the WAN PPPoE
-interface comes up. No pre-configured ACS URL is needed — the URL is fetched live and
+When the WAN PPPoE interface comes up, netifd fires the hotplug script
+`20-pppoe-acs-discovery`, which validates the event and delegates all discovery work to
+`pppoe-acs-update.sh`. No pre-configured ACS URL is needed — the URL is fetched live and
 written to the cwmp UCI config before `icwmpd` starts its TR-069 session.
 
 ```
@@ -370,16 +394,30 @@ written to the cwmp UCI config before `icwmpd` starts its TR-069 session.
                                  │
                                  ▼
   ┌─────────────────────────────────────────────────────────────────────┐
-  │  STEP 1  Detect IPCP addresses                                      │
+  │  STEP 1  Hotplug guard  [20-pppoe-acs-discovery]                    │
   │                                                                     │
-  │  ifstatus <interface>                                               │
-  │  CLIENT_IP = 10.102.95.100     (IPCP-assigned to CPE)               │
-  │  PEER_IP   = 10.102.95.1       (IPCP remote end / DHCP server)      │
+  │  · Confirm INTERFACE == cwmp.cpe.default_wan_interface              │
+  │  · Confirm cwmp.acs.dhcp_discovery is enabled                       │
+  │  · Confirm interface proto == "pppoe"  (via ifstatus + jsonfilter)  │
+  │  · sleep 5  (let PPPoE session fully stabilise)                     │
+  │  · Verify /etc/icwmpd/pppoe-acs-update.sh is executable             │
   └──────────────────────────────┬──────────────────────────────────────┘
                                  │
                                  ▼
   ┌─────────────────────────────────────────────────────────────────────┐
-  │  STEP 2  ACS URL discovery                                          │
+  │  STEP 2  Detect IPCP addresses  [pppoe-acs-update.sh]               │
+  │                                                                     │
+  │  ifstatus <interface>                                               │
+  │  L3_DEV    = pppoe-wan         (PPPoE logical interface)            │
+  │  CLIENT_IP = 10.102.95.100     (IPCP-assigned to CPE)               │
+  │  PEER_IP   = 10.102.95.1       (IPCP remote end / DHCP server)      │
+  │  CLIENT_MAC read from /sys/class/net/<phys_device>/address          │
+  └──────────────────────────────┬──────────────────────────────────────┘
+                                 │
+                                 ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │  STEP 3  ACS URL discovery  [pppoe-acs-update.sh → pppoe-acs-       │
+  │                               discover]                             │
   │                                                                     │
   │  pppoe-acs-discover pppoe-wan $CLIENT_IP $CLIENT_MAC $PEER_IP       │
   │                                                                     │
@@ -393,7 +431,7 @@ written to the cwmp UCI config before `icwmpd` starts its TR-069 session.
                                  │
                                  ▼
   ┌─────────────────────────────────────────────────────────────────────┐
-  │  STEP 3  Write to UCI                                               │
+  │  STEP 4  Write to UCI  [pppoe-acs-update.sh]                        │
   │                                                                     │
   │  uci set cwmp.acs.dhcp_url="$ACS_URL"                               │
   │  ubus call uci commit '{"config":"cwmp"}'                           │
@@ -405,7 +443,43 @@ written to the cwmp UCI config before `icwmpd` starts its TR-069 session.
   ╚═════════════════════════════════════════════════════════════════════╝
 ```
 
-### 7.2 Build-Time Configuration
+### 7.2 Retry when a PPPoE-discovered ACS is unreachable
+
+The retry logic runs in two situations:
+
+- **Daemon startup** — `cwmp_config_load()` blocks in `cwmp_init()` until an HTTP connection to the ACS succeeds.
+- **After a session failure** — `cwmp_config_load()` is called again at the start of each retry attempt when the previous TR-069 session ended with failure.
+
+In both cases, if the PPPoE-discovered ACS URL (`cwmp.acs.dhcp_url`) is unreachable for **300 seconds**, icwmpd re-triggers ACS URL discovery directly. It calls `/etc/icwmpd/pppoe-acs-update.sh <interface>` via `run_cmd()`, which re-runs DHCPINFORM on the PPPoE interface and updates UCI with any refreshed values.
+
+```
+icwmpd startup  OR  session failure retry
+    │
+    ├─ cwmp.acs.dhcp_url set? ──No──► connect to cwmp.acs.url (static)
+    │
+    Yes
+    │
+    ▼
+try HTTP connection to dhcp_url
+    │
+    ├─ OK ──► proceed with TR-069 session; disable dhcp_discovery
+    │
+    └─ fail for 300 s
+           │
+           ├─ re-enable dhcp_discovery if needed
+           │
+           ├─ proto == pppoe ──► run_cmd("/etc/icwmpd/pppoe-acs-update.sh wan")
+           │                         │
+           │                         ├─► ifstatus → extract l3_device, IPs, MAC
+           │                         ├─► pppoe-acs-discover → DHCPINFORM / DHCPACK
+           │                         └─► uci set cwmp.acs.dhcp_url + commit
+           │
+           └─ reset 300 s timer, retry
+```
+
+This path bypasses the hotplug event guards (interface name check, dhcp_discovery flag, proto validation) since icwmpd has already confirmed the interface is PPPoE before calling the script.
+
+### 7.3 Build-Time Configuration
 
 The feature is controlled by the `ICWMP_ENABLE_ACS_DISCOVERY_OVER_PPPOE` compile-time
 flag. It is **enabled by default**.
@@ -421,30 +495,46 @@ and installs both the utility tool (`/usr/sbin/pppoe-acs-discover`) and the hotp
 script (`/etc/hotplug.d/iface/20-pppoe-acs-discovery`). When disabled, neither component
 is built or installed and the feature is fully absent from the image.
 
-### 7.3 Flow Summary
+### 7.4 Flow Summary
 
-| Step | Component              | Action                                                         |
-|------|------------------------|----------------------------------------------------------------|
-| 1    | Interface hotplug      | Fires on `ifup` of `wan`; passes `DEVICE=pppoe-wan`            |
-| 2    | IP detection           | Reads IPCP client IP, peer IP, and MAC from interface status   |
-| 3    | `pppoe-acs-discover`   | Sends DHCPINFORM; receives DHCPACK; parses Option 43 TLV       |
-| 4    | UCI commit             | Writes ACS URL to `cwmp` config atomically                     |
-| 5    | `icwmpd`               | Connects to ACS to begin TR-069 session                        |
+**Initial discovery (hotplug path):**
+
+| Step | Component                      | Action                                                                       |
+|------|--------------------------------|------------------------------------------------------------------------------|
+| 1    | `20-pppoe-acs-discovery`       | Fires on `ifup`; validates WAN iface, `dhcp_discovery`, PPPoE proto;         |
+| 2    | `pppoe-acs-update.sh`          | Reads IPCP client IP, peer IP, MAC from `ifstatus`                           |
+| 3    | `pppoe-acs-discover`           | Sends DHCPINFORM; receives DHCPACK; parses Option 43 TLV                     |
+| 4    | `pppoe-acs-update.sh`          | Writes discovered values to `cwmp` UCI config and commits                    |
+| 5    | `icwmpd`                       | Connects to ACS to begin TR-069 session                                      |
+
+**Retry path (ACS unreachable for 300 s — startup or session failure):**
+
+| Step | Component                   | Action                                                              |
+|------|-----------------------------|---------------------------------------------------------------------|
+| 1    | `icwmpd` (`config.c`)       | Detects PPPoE proto via `ubus network.interface status`             |
+| 2    | `pppoe-acs-update.sh`       | Called directly via `run_cmd()`; reads `ifstatus`, runs discovery   |
+| 3    | `pppoe-acs-discover`        | Sends DHCPINFORM; receives DHCPACK; parses Option 43 TLV            |
+| 4    | `pppoe-acs-update.sh`       | Writes discovered values to `cwmp` UCI config and commits           |
+| 5    | `icwmpd`                    | Retries HTTP connection to the updated ACS URL                      |
 
 ---
 
 ## 8. Summary
 
 This feature enables TR-069 ACS URL discovery for CPE devices operating over a PPPoE
-WAN interface, implementing the standard DHCPINFORM mechanism defined in RFC 2131 in a
-PPPoE context. The ACS URL is delivered via DHCP Option 43 in compliance with the TR-069
-vendor class identification scheme (`dslforum.org`).
+WAN interface, implementing the DHCPINFORM requirement defined in **TR-044 §4.1.4** and
+the RFC 2131 DHCPINFORM mechanism. The ACS URL is delivered via DHCP Option 43 in
+compliance with the TR-069 vendor class identification scheme (`dslforum.org`).
 
 The `pppoe-acs-discover` utility is a lightweight, dependency-free C program that fills
 a genuine gap left by standard DHCP client tools, which cannot send DHCPINFORM when the
-IP address has been assigned externally via IPCP. The utility integrates with the interface
-hotplug system, enabling fully automatic ACS URL provisioning from the moment a PPPoE
-session is established — with no pre-configured ACS URL required in the device.
+IP address has been assigned externally via IPCP. The companion shell script
+`pppoe-acs-update.sh` wraps the utility: it reads the interface parameters from
+`ifstatus`, calls `pppoe-acs-discover`, and writes the discovered values to UCI. This
+script is the single point of invocation — called by the interface hotplug on PPPoE
+session establishment and called directly by `icwmpd` when re-discovery is triggered at
+runtime — enabling fully automatic ACS URL provisioning with no pre-configured URL
+required in the device.
 
 For testing purpose server-side architecture requires **dnsmasq** as the DHCP server, owing
 to its native support for PPP interfaces — a capability absent in the ISC DHCP stack. The
@@ -460,10 +550,15 @@ devices receive the ACS URL, leaving all other DHCP clients unaffected.
 │    parses Option 43 TLV, prints ACS URL to stdout.                  │
 │    No external dependencies.                                        │
 │                                                                     │
+│  pppoe-acs-update.sh                                                │
+│    Utility script.  Reads interface parameters from ifstatus,       │
+│    invokes pppoe-acs-discover, writes discovered values to UCI,     │
+│    and commits.  Called by both the hotplug and icwmpd directly.    │
+│                                                                     │
 │  20-pppoe-acs-discovery                                             │
-│    Interface hotplug script.  Triggers on WAN ifup, invokes         │
-│    pppoe-acs-discover, writes ACS URL to UCI, commits config.       │
-│    No manual intervention required.                                 │
+│    Interface hotplug script.  Triggers on WAN ifup, validates       │
+│    PPPoE proto and dhcp_discovery flag, then delegates to           │
+│    pppoe-acs-update.sh.  No manual intervention required.           │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
