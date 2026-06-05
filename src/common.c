@@ -804,12 +804,12 @@ static void __apply_services(struct bbf_config *args, struct list_head *service_
 {
 	path_list_t *iter = NULL, *node;
 	struct blob_buf bb = {0};
+	bool service_added = false;
 
 	memset(&bb, 0, sizeof(struct blob_buf));
 	blob_buf_init(&bb, 0);
 
 	void *array = blobmsg_open_array(&bb, "services");
-
 
 	list_for_each_entry_safe(iter, node, service_list, list) {
 		char *config_name = iter->path;
@@ -831,6 +831,7 @@ static void __apply_services(struct bbf_config *args, struct list_head *service_
 		}
 
 		blobmsg_add_string(&bb, NULL, config_name);
+		service_added = true;
 		list_del(&iter->list);
 		FREE(iter);
 	}
@@ -839,7 +840,9 @@ static void __apply_services(struct bbf_config *args, struct list_head *service_
 
 	blobmsg_add_string(&bb, "proto", "cwmp");
 
-	icwmp_ubus_invoke("bbf.config", args->is_commit ? "commit" : "revert", bb.head, NULL, NULL);
+	if (service_added) {
+		icwmp_ubus_invoke("bbf.config", args->is_commit ? "commit" : "revert", bb.head, NULL, NULL);
+	}
 
 	blob_buf_free(&bb);
 

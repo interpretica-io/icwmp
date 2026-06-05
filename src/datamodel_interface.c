@@ -816,6 +816,23 @@ int cwmp_set_multi_parameters_value(struct list_head *parameters_values_list, st
 /*
  * Add Delete object
  */
+static void ubus_add_set_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
+{
+	struct blob_attr *cur = NULL;
+	int rem = 0;
+
+	if (msg == NULL)
+		return;
+
+	struct blob_attr *modified_uci = get_modified_uci_array(msg);
+	if (modified_uci) {
+		blobmsg_for_each_attr(cur, modified_uci, rem) {
+			char *config_name = blobmsg_get_string(cur);
+			cwmp_add_modified_uci_list(config_name);
+		}
+	}
+}
+
 static void ubus_objects_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
 {
 	struct blob_attr *cur = NULL;
@@ -951,7 +968,7 @@ bool cwmp_add_object(const char *object_name, struct object_result *res)
 		bb_add_string(&b, "value", alias_val);
 		prepare_optional_table(&b);
 
-		icwmp_ubus_invoke(BBFDM_OBJECT_NAME, "set", b.head, NULL, NULL);
+		icwmp_ubus_invoke(BBFDM_OBJECT_NAME, "set", b.head, ubus_add_set_callback, NULL);
 
 		blob_buf_free(&b);
 	}
