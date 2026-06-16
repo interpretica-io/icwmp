@@ -137,6 +137,16 @@ static void wait_for_time_sync(void)
 {
 	struct cwmp_dm_parameter cwmp_dm_param = {0};
 
+	if (cwmp_ctx.conf.insecure_enable) {
+		CWMP_LOG(INFO, "Insecure enabled, skipping wait for time sync");
+		return;
+	}
+
+	if (CWMP_STRNCMP(cwmp_ctx.conf.acs_url, "http://", 7) == 0) {
+		CWMP_LOG(INFO, "ACS url is http, no TLS, skipping wait for time sync");
+		return;
+	}
+
 	int loop_count = (cwmp_ctx.conf.clock_sync_timeout / 2);
 
 	if (loop_count == 0) {
