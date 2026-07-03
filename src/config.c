@@ -204,10 +204,18 @@ void cwmp_config_load()
 		char cur_url[BUF_SIZE_2048] = {0};
 		char prov_code[BUF_SIZE_256] = {0};
 		char dhcp_prov_code[BUF_SIZE_256] = {0};
+		char retry_min[BUF_SIZE_256] = {0};
+		char dhcp_retry_min[BUF_SIZE_256] = {0};
+		char retry_mult[BUF_SIZE_256] = {0};
+		char dhcp_retry_mult[BUF_SIZE_256] = {0};
 
 		get_uci_path_value(NULL, "cwmp.acs.url", cur_url, BUF_SIZE_2048);
 		get_uci_path_value(NULL, "cwmp.cpe.provisioning_code", prov_code, BUF_SIZE_256);
 		get_uci_path_value(NULL, "cwmp.cpe.dhcp_provisioning_code", dhcp_prov_code, BUF_SIZE_256);
+		get_uci_path_value(NULL, "cwmp.acs.retry_min_wait_interval", retry_min, BUF_SIZE_256);
+		get_uci_path_value(NULL, "cwmp.acs.dhcp_retry_min_wait_interval", dhcp_retry_min, BUF_SIZE_256);
+		get_uci_path_value(NULL, "cwmp.acs.retry_interval_multiplier", retry_mult, BUF_SIZE_256);
+		get_uci_path_value(NULL, "cwmp.acs.dhcp_retry_interval_multiplier", dhcp_retry_mult, BUF_SIZE_256);
 
 		if (CWMP_STRCMP(cwmp_ctx.conf.acs_url, cur_url) != 0) {
 			set_uci_path_value(NULL, "cwmp.acs.url", cwmp_ctx.conf.acs_url);
@@ -215,6 +223,14 @@ void cwmp_config_load()
 
 		if (CWMP_STRLEN(dhcp_prov_code) != 0 && CWMP_STRCMP(dhcp_prov_code, prov_code) != 0) {
 			set_uci_path_value(NULL, "cwmp.cpe.provisioning_code", dhcp_prov_code);
+		}
+
+		if (CWMP_STRLEN(dhcp_retry_min) != 0 && CWMP_STRCMP(dhcp_retry_min, retry_min) != 0) {
+			set_uci_path_value(NULL, "cwmp.acs.retry_min_wait_interval", dhcp_retry_min);
+		}
+
+		if (CWMP_STRLEN(dhcp_retry_mult) != 0 && CWMP_STRCMP(dhcp_retry_mult, retry_mult) != 0) {
+			set_uci_path_value(NULL, "cwmp.acs.retry_interval_multiplier", dhcp_retry_mult);
 		}
 	}
 }
