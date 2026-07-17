@@ -655,7 +655,7 @@ int build_parameter_structure(mxml_node_t *param_list, struct xml_data_struct *x
 		return CWMP_OK;
 
 	if (xml_attrs->rpc_enum == SOAP_PARAM_STRUCT) {
-		err = cwmp_get_parameter_values(*(xml_attrs->parameter_name), &parameters_list);
+		err = cwmp_get_filtered_parameter_values(*(xml_attrs->parameter_name), &parameters_list, false);
 		if (err) {
 			// If an error occurs, try up to two more times to ensure the path is invalid
 			for (int i = 0; i < 2; i++) {
@@ -665,7 +665,7 @@ int build_parameter_structure(mxml_node_t *param_list, struct xml_data_struct *x
 				sleep(1);
 
 				// Retry to get the parameter value
-				err = cwmp_get_parameter_values(*(xml_attrs->parameter_name), &parameters_list);
+				err = cwmp_get_filtered_parameter_values(*(xml_attrs->parameter_name), &parameters_list, false);
 
 				// If the operation is successful, exit the loop
 				if (err == NULL)

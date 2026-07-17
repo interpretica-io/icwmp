@@ -19,6 +19,7 @@
 struct list_params_result {
 	struct list_head *parameters_list;
 	struct list_head *alias_list;
+	bool dup_filter;
 	int error;
 	char *err_param;
 	const char *error_msg;
@@ -228,7 +229,11 @@ static void ubus_get_parameter_callback(struct ubus_request *req, int type __att
 		char *param_type = tb[2] ? blobmsg_get_string(tb[2]) : "";
 		bool writable = strcmp(param_value, "1") == 0 ? true : false;
 
-		add_dm_parameter_to_list(result->parameters_list, param_name, param_value, param_type, 0, writable);
+		if (result->dup_filter) {
+			add_dm_parameter_to_list(result->parameters_list, param_name, param_value, param_type, 0, writable);
+		} else {
+			add_dm_parameter_to_list_without_check(result->parameters_list, param_name, param_value, param_type, writable);
+		}
 
 		if (inst_mode == INSTANCE_MODE_ALIAS) {
 			/* in GPN alias values comes in tb[4] i.e the output field */
@@ -465,7 +470,7 @@ int instantiate_param_name(const char *param, char **inst_path)
 	return CWMP_GEN_ERR;
 }
 
-char *cwmp_get_parameter_values(const char *parameter_name, struct list_head *parameters_list)
+char *cwmp_get_filtered_parameter_values(const char *parameter_name, struct list_head *parameters_list, bool dup_filter)
 {
 	char *inst_path = NULL;
 
@@ -474,6 +479,7 @@ char *cwmp_get_parameter_values(const char *parameter_name, struct list_head *pa
 	struct list_params_result get_result = {
 			.parameters_list = parameters_list,
 			.alias_list = &alias_list,
+			.dup_filter = dup_filter,
 			.error = FAULT_CPE_NO_FAULT,
 			.err_param = NULL
 	};
@@ -525,6 +531,11 @@ char *cwmp_get_parameter_values(const char *parameter_name, struct list_head *pa
 
 	cwmp_free_all_dm_alias_list(&alias_list);
 	return NULL;
+}
+
+char *cwmp_get_parameter_values(const char *parameter_name, struct list_head *parameters_list)
+{
+	return cwmp_get_filtered_parameter_values(parameter_name, parameters_list, true);
 }
 
 char *cwmp_get_parameter_names(const char *parameter_name, bool next_level, struct list_head *parameters_list, const char **err_msg)

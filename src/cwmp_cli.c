@@ -53,7 +53,7 @@ static char *get_fault_message_by_fault_code(char *fault_code)
 char *cmd_get_exec_func(struct cmd_input in, union cmd_result *res)
 {
 	res->param_list = &parameters_list;
-	char *fault = cwmp_get_parameter_values(in.first_input, res->param_list);
+	char *fault = cwmp_get_filtered_parameter_values(in.first_input, res->param_list, false);
 	return fault;
 }
 
