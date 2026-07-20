@@ -9,9 +9,21 @@ valid_request()
 {
 	message="$1"
 	title="$2"
-	message_line=`grep -n "$message" $icwmp_log_file | awk -F ":" 'BEGIN { ORS=" " }; {print $1}'`
+	# Under valgrind + a loaded CI runner, a CWMP session can take much
+	# longer than on native/idle hardware, so give the log line a generous
+	# window to show up instead of assuming near-native session timing.
+	retry=60
+	message_line=""
+	while [ $retry -gt 0 ]; do
+		message_line=`grep -n "$message" $icwmp_log_file 2>/dev/null | awk -F ":" 'BEGIN { ORS=" " }; {print $1}'`
+		if [[ ! -z $message_line ]]; then
+			break
+		fi
+		retry=`expr $retry - 1`
+		sleep 1
+	done
 	if [[ -z $message_line ]]; then
-		echo "Error: No $title Message found" >> ./funl-test-debug.log
+		echo "Error: No $title Message found (waited 60s)" >> ./funl-test-debug.log
 		exit 1
 	fi
 	second_instance=`echo $message_line | awk '{print $2}'`
@@ -75,14 +87,19 @@ function print_tag_value()
 
 function wait_for_session_end()
 {
-	count=5
+	# A session triggered right after a fresh restart can be waiting behind
+	# icwmpd's own (valgrind-slowed) startup and forced-parameter lookups,
+	# so this needs a much longer budget than "a few seconds" on native
+	# hardware. Keep the same short per-attempt ubus timeout (so a genuinely
+	# busy session doesn't block us), but retry for a lot longer overall.
+	count=60
 
 	while [ $count -gt 0 ];
 	do
-		res="$(ubus -t 1 call tr069 status)"
+		res="$(ubus -t 1 call tr069 status 2>/dev/null)"
 		ret="$?"
 		if [ "${ret}" = "7" ] || [ -z "${res}" ]; then
-			# ubus timeout, may be busy in session
+			# ubus timeout, may be busy in session (or icwmpd/ubus not up yet)
 			count=`expr $count - 1`
 			sleep 1
 			continue
@@ -90,4 +107,8 @@ function wait_for_session_end()
 
 		break;
 	done
+
+	if [ $count -eq 0 ]; then
+		echo "Warning: wait_for_session_end gave up waiting for tr069 status to respond" >> ./funl-test-debug.log
+	fi
 }

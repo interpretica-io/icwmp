@@ -85,10 +85,17 @@ function configure_acs()
 function check_cwmp_status()
 {
 	echo "icwmp status"
+	# icwmpd startup does several serial ubus round-trips (forced-parameter
+	# validation, bbfdm object lookups, etc.) before it reaches uloop_run().
+	# Under valgrind (icwmpd and dm-service are each wrapped separately) and
+	# on a loaded/shared CI runner this can legitimately take a long time,
+	# so give it a generous budget instead of assuming near-native startup.
 	iter=0
+	max_iter=40
 	state=0
-	while [ $iter -lt 10 ]; do
-		status=`ubus call tr069 status | jq -r ".cwmp.status"`
+	start_ts=$(date +%s)
+	while [ $iter -lt $max_iter ]; do
+		status=`ubus call tr069 status 2>/dev/null | jq -r ".cwmp.status"`
 		if [ "${status}" == "up" ]; then
 			state=1
 			break
@@ -97,6 +104,8 @@ function check_cwmp_status()
 		iter=$(( $iter + 1))
 		sleep 2
 	done
+	elapsed=$(( $(date +%s) - start_ts ))
+	echo "icwmp status check took ${elapsed}s (iter=${iter}/${max_iter})"
 
 	if [ $state -eq 0 ]; then
 		echo "icwmpd is not started correctly, (the current status=${status})"
