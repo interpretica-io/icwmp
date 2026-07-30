@@ -82,9 +82,11 @@ struct diagnostic_input download_diagnostics[] = {
 	{ "ProtocolVersion", "Device.IP.Diagnostics.DownloadDiagnostics.ProtocolVersion", NULL },
 	{ "NumberOfConnections", "Device.IP.Diagnostics.DownloadDiagnostics.NumberOfConnections", NULL },
 	{ "EnablePerConnectionResults", "Device.IP.Diagnostics.DownloadDiagnostics.EnablePerConnectionResults", NULL },
-	//{"TimeBasedTestDuration","Device.IP.Diagnostics.DownloadDiagnostics.TimeBasedTestDuration",NULL},
-	//{"TimeBasedTestMeasurementInterval","Device.IP.Diagnostics.DownloadDiagnostics.TimeBasedTestMeasurementInterval",NULL},
-	//{"TimeBasedTestMeasurementOffset","Device.IP.Diagnostics.DownloadDiagnostics.TimeBasedTestMeasurementOffset",NULL}
+	{ "TimeBasedTestDuration", "Device.IP.Diagnostics.DownloadDiagnostics.TimeBasedTestDuration", NULL },
+	/* The measurement interval and offset are not implemented: the data model does
+	 * not expose them and DownloadDiagnostics() does not declare them, so sending
+	 * either would fault the whole request.
+	 */
 };
 
 struct diagnostic_input upload_diagnostics[] = {
@@ -96,9 +98,11 @@ struct diagnostic_input upload_diagnostics[] = {
 	{ "ProtocolVersion", "Device.IP.Diagnostics.UploadDiagnostics.ProtocolVersion", NULL },
 	{ "NumberOfConnections", "Device.IP.Diagnostics.UploadDiagnostics.NumberOfConnections", NULL },
 	{ "EnablePerConnectionResults", "Device.IP.Diagnostics.UploadDiagnostics.EnablePerConnectionResults", NULL },
-	//{"TimeBasedTestDuration","Device.IP.Diagnostics.UploadDiagnostics.TimeBasedTestDuration",NULL},
-	//{"TimeBasedTestMeasurementInterval","Device.IP.Diagnostics.UploadDiagnostics.TimeBasedTestMeasurementInterval",NULL},
-	//{"TimeBasedTestMeasurementOffset","Device.IP.Diagnostics.UploadDiagnostics.TimeBasedTestMeasurementOffset",NULL}
+	{ "TimeBasedTestDuration", "Device.IP.Diagnostics.UploadDiagnostics.TimeBasedTestDuration", NULL },
+	/* The measurement interval and offset are not implemented: the data model does
+	 * not expose them and UploadDiagnostics() does not declare them, so sending
+	 * either would fault the whole request.
+	 */
 };
 
 struct diagnostic_input ipping_diagnostics[] = {
