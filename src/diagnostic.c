@@ -52,8 +52,9 @@ struct diagnostic_input packet_capture[] = {
 struct diagnostic_input iplayer_capacity[] = {
 	{ "Interface", "Device.IP.Diagnostics.IPLayerCapacityMetrics.Interface", NULL },
 	{ "Role", "Device.IP.Diagnostics.IPLayerCapacityMetrics.Role", NULL },
-	{ "Host", "Device.IP.Diagnostics.IPLayerCapacityMetrics.Host", NULL },
-	{ "Port", "Device.IP.Diagnostics.IPLayerCapacityMetrics.Port", NULL },
+	{ "ServerList", "Device.IP.Diagnostics.IPLayerCapacityMetrics.ServerList", NULL },
+	{ "FlowCount", "Device.IP.Diagnostics.IPLayerCapacityMetrics.FlowCount", NULL },
+	{ "MaximumFlows", "Device.IP.Diagnostics.IPLayerCapacityMetrics.MaximumFlows", NULL },
 	{ "JumboFramesPermitted", "Device.IP.Diagnostics.IPLayerCapacityMetrics.JumboFramesPermitted", NULL },
 	{ "DSCP", "Device.IP.Diagnostics.IPLayerCapacityMetrics.DSCP", NULL },
 	{ "ProtocolVersion", "Device.IP.Diagnostics.IPLayerCapacityMetrics.ProtocolVersion", NULL },
