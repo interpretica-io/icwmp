@@ -997,6 +997,11 @@ static void ubus_network_interface_callback(struct ubus_request *req __attribute
 
 static bool is_ipv6_addr_available(const char *device)
 {
+	#define IS_INVALID_GLOBAL_V6(addr) ( \
+		IN6_IS_ADDR_UNSPECIFIED(addr) || IN6_IS_ADDR_LOOPBACK(addr) || \
+		IN6_IS_ADDR_MULTICAST(addr) || IN6_IS_ADDR_LINKLOCAL(addr) ||  \
+		IN6_IS_ADDR_SITELOCAL(addr) || ((addr)->s6_addr[0] & 0xfe) == 0xfc )
+
 	struct ifaddrs *ifaddr = NULL,*ifa = NULL;
 	void *in_addr = NULL;
 	bool ipv6_addr_available = false;
@@ -1020,22 +1025,14 @@ static bool is_ipv6_addr_available(const char *device)
 		if (family != AF_INET6)
 		    continue;
 
-		#define NOT_GLOBAL_UNICAST(addr) \
-            		( (IN6_IS_ADDR_UNSPECIFIED(addr)) || (IN6_IS_ADDR_LOOPBACK(addr))  ||   \
-              		(IN6_IS_ADDR_MULTICAST(addr))   || (IN6_IS_ADDR_LINKLOCAL(addr)) ||   \
-              		(IN6_IS_ADDR_SITELOCAL(addr)) )
+		in_addr = &((struct sockaddr_in6 *)ifa->ifa_addr)->sin6_addr;
 
-		if (family == AF_INET6) {
+		// Skip this result, if it is an IPv6 address, but not globally routable
+		if (IS_INVALID_GLOBAL_V6((struct in6_addr *)in_addr))
+			continue;
 
-			in_addr = &((struct sockaddr_in6 *)ifa->ifa_addr)->sin6_addr;
-
-			// Skip this result, if it is an IPv6 address, but not globally routable
-			if (NOT_GLOBAL_UNICAST((struct in6_addr *)in_addr))
-				continue;
-
-			ipv6_addr_available = true;
-			break;
-		}
+		ipv6_addr_available = true;
+		break;
 	}
 
 	freeifaddrs(ifaddr);
