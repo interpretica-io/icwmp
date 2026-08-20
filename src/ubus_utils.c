@@ -17,6 +17,7 @@
 #include "cwmp_event.h"
 #include "autonomous_complpolicy.h"
 #include "heartbeat.h"
+#include "diagnostic.h"
 
 typedef int (*callback)(struct blob_buf *b);
 
@@ -401,10 +402,85 @@ end:
 	return 0;
 }
 
+enum diagnostic
+{
+	DIAGNOSTIC_PARAMETER,
+	__DIAGNOSTIC_MAX
+};
+
+static void run_diagnostic_cb(struct uloop_timeout *timeout __attribute__((unused)))
+{
+	run_end_session_diagnostics();
+}
+
+static struct uloop_timeout diagnostic_timer = { .cb = run_diagnostic_cb };
+
+static const struct blobmsg_policy icwmp_diagnostic_policy[] = {
+	[DIAGNOSTIC_PARAMETER] = {.name = "parameter", .type = BLOBMSG_TYPE_STRING },
+};
+
+/* Requests a diagnostic without an ACS asking for one. Its inputs are read from
+ * the data model, so set them first with "icwmpd -c set". */
+static int icwmp_diagnostic_handler(struct ubus_context *ctx, struct ubus_object *obj __attribute__((unused)), struct ubus_request_data *req, const char *method __attribute__((unused)), struct blob_attr *msg)
+{
+	if (ctx == NULL)
+		return -1;
+
+	struct blob_attr *tb[__DIAGNOSTIC_MAX] = {0};
+	struct blob_buf blob_diagnostic;
+
+	CWMP_MEMSET(&blob_diagnostic, 0, sizeof(struct blob_buf));
+	blob_buf_init(&blob_diagnostic, 0);
+
+	int ret = blobmsg_parse(icwmp_diagnostic_policy, ARRAY_SIZE(icwmp_diagnostic_policy), tb, blob_data(msg), blob_len(msg));
+
+	if (ret != 0 || tb[DIAGNOSTIC_PARAMETER] == NULL) {
+		blobmsg_add_u32(&blob_diagnostic, "status", -1);
+		bb_add_string(&blob_diagnostic, "info", "expected the DiagnosticsState parameter of a diagnostic");
+		goto end;
+	}
+
+	char *parameter = blobmsg_get_string(tb[DIAGNOSTIC_PARAMETER]);
+
+	if (cwmp_request_diagnostic(parameter) == false) {
+		blobmsg_add_u32(&blob_diagnostic, "status", -1);
+		bb_add_string(&blob_diagnostic, "info", "not a known DiagnosticsState parameter");
+		goto end;
+	}
+
+	CWMP_LOG(INFO, "triggered ubus diagnostic: %s", parameter);
+
+	blobmsg_add_u32(&blob_diagnostic, "status", 0);
+
+	/* A running session runs the armed diagnostics itself once it is done */
+	if (cwmp_ctx.session->session_status.last_status == SESSION_RUNNING) {
+		bb_add_string(&blob_diagnostic, "info", "Session running, diagnostic at the end of the session");
+		goto end;
+	}
+
+	/* Answer before running anything so the caller is not held for the whole
+	 * diagnostic, and run it from the uloop rather than here: it invokes ubus
+	 * itself, which must not be nested inside this request handler. */
+	bb_add_string(&blob_diagnostic, "info", "diagnostic requested");
+	ubus_send_reply(ctx, req, blob_diagnostic.head);
+	blob_buf_free(&blob_diagnostic);
+
+	uloop_timeout_set(&diagnostic_timer, 0);
+
+	return 0;
+
+end:
+	ubus_send_reply(ctx, req, blob_diagnostic.head);
+	blob_buf_free(&blob_diagnostic);
+
+	return 0;
+}
+
 static const struct ubus_method icwmp_methods[] = {
 	UBUS_METHOD("command", icwmp_command_handler, icwmp_cmd_policy),
 	UBUS_METHOD_NOARG("status", icwmp_status_handler),
 	UBUS_METHOD("inform", icwmp_inform_handler, icwmp_inform_policy),
+	UBUS_METHOD("diagnostic", icwmp_diagnostic_handler, icwmp_diagnostic_policy),
 };
 
 static struct ubus_object_type tr069_object_type = UBUS_OBJECT_TYPE("icwmpd", icwmp_methods);

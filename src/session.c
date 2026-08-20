@@ -38,7 +38,6 @@
 
 static struct rpc *cwmp_add_session_rpc_acs_head(int type);
 static int cwmp_session_rpc_destructor(struct rpc *rpc);
-static int run_session_end_func(void);
 static void cwmp_schedule_session(struct uloop_timeout *timeout);
 static void cwmp_schedule_throttle_session(struct uloop_timeout *timeout  __attribute__((unused)));
 static void set_cwmp_session_status(int status, int retry_time);
@@ -690,6 +689,78 @@ void cwmp_clear_end_session(unsigned int flag)
 	end_session_flag &= ~(flag);
 }
 
+/* Runs whichever diagnostics are armed and clears them. Split out of
+ * run_session_end_func so a request arriving over ubus can run them alone,
+ * without the session teardown the rest of that function does. */
+void run_end_session_diagnostics(void)
+{
+	if (end_session_flag & END_SESSION_NSLOOKUP_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing nslookupdiagnostic: end session request");
+		cwmp_nslookup_diagnostics();
+		cwmp_clear_end_session(END_SESSION_NSLOOKUP_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_TRACEROUTE_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing traceroutediagnostic: end session request");
+		cwmp_traceroute_diagnostics();
+		cwmp_clear_end_session(END_SESSION_TRACEROUTE_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_UDPECHO_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing udpechodiagnostic: end session request");
+		cwmp_udp_echo_diagnostics();
+		cwmp_clear_end_session(END_SESSION_UDPECHO_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_SERVERSELECTION_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing serverselectiondiagnostic: end session request");
+		cwmp_serverselection_diagnostics();
+		cwmp_clear_end_session(END_SESSION_SERVERSELECTION_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_IPPING_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing ippingdiagnostic: end session request");
+		cwmp_ip_ping_diagnostics();
+		cwmp_clear_end_session(END_SESSION_IPPING_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_DOWNLOAD_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing download diagnostic: end session request");
+		cwmp_download_diagnostics();
+		cwmp_clear_end_session(END_SESSION_DOWNLOAD_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_UPLOAD_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing upload diagnostic: end session request");
+		cwmp_upload_diagnostics();
+		cwmp_clear_end_session(END_SESSION_UPLOAD_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_NEIGBORING_WIFI_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing wifi neighboring diagnostic: end session request");
+		cwmp_wifi_neighboring__diagnostics();
+		cwmp_clear_end_session(END_SESSION_NEIGBORING_WIFI_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_IPLAYERCAPACITY_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing IP layer capacity diagnostic: end session request");
+		cwmp_ip_layer_capacity_diagnostics();
+		cwmp_clear_end_session(END_SESSION_IPLAYERCAPACITY_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_PACKETCAPTURE_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing packet capture diagnostic: end session request");
+		cwmp_packet_capture_diagnostics();
+		cwmp_clear_end_session(END_SESSION_PACKETCAPTURE_DIAGNOSTIC);
+	}
+
+	if (end_session_flag & END_SESSION_SELFTEST_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing self test diagnostic: end session request");
+		cwmp_selftest_diagnostics();
+		cwmp_clear_end_session(END_SESSION_SELFTEST_DIAGNOSTIC);
+	}
+}
+
 int run_session_end_func(void)
 {
 	CWMP_LOG(INFO, "Handling end session with: (%u)", end_session_flag);
@@ -717,60 +788,8 @@ int run_session_end_func(void)
 	// clear modified uci list
 	cwmp_free_modified_uci_list();
 
-	if (end_session_flag & END_SESSION_NSLOOKUP_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing nslookupdiagnostic: end session request");
-		cwmp_nslookup_diagnostics();
-	}
+	run_end_session_diagnostics();
 
-	if (end_session_flag & END_SESSION_TRACEROUTE_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing traceroutediagnostic: end session request");
-		cwmp_traceroute_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_UDPECHO_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing udpechodiagnostic: end session request");
-		cwmp_udp_echo_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_SERVERSELECTION_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing serverselectiondiagnostic: end session request");
-		cwmp_serverselection_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_IPPING_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing ippingdiagnostic: end session request");
-		cwmp_ip_ping_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_DOWNLOAD_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing download diagnostic: end session request");
-		cwmp_download_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_UPLOAD_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing upload diagnostic: end session request");
-		cwmp_upload_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_NEIGBORING_WIFI_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing wifi neighboring diagnostic: end session request");
-		cwmp_wifi_neighboring__diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_IPLAYERCAPACITY_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing IP layer capacity diagnostic: end session request");
-		cwmp_ip_layer_capacity_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_PACKETCAPTURE_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing packet capture diagnostic: end session request");
-		cwmp_packet_capture_diagnostics();
-	}
-
-	if (end_session_flag & END_SESSION_SELFTEST_DIAGNOSTIC) {
-		CWMP_LOG(INFO, "Executing self test diagnostic: end session request");
-		cwmp_selftest_diagnostics();
-	}
 
 	if (end_session_flag & END_SESSION_DOWNLOAD) {
 		CWMP_LOG(INFO, "Apply Downaload Calls");

@@ -89,6 +89,8 @@ extern unsigned int end_session_flag;
 
 void cwmp_set_end_session(unsigned int flag);
 void cwmp_clear_end_session(unsigned int flag);
+int run_session_end_func(void);
+void run_end_session_diagnostics(void);
 struct rpc *build_sessin_rcp_cpe(int type);
 struct rpc *cwmp_add_session_rpc_acs(int type);
 void trigger_cwmp_session_timer();

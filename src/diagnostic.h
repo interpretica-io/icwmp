@@ -15,7 +15,12 @@
 #define __DIAGNOSTIC__H
 
 bool set_diagnostic_parameter_structure_value(char *parameter_name, char *value);
-void set_diagnostic_state_end_session_flag(char *parameter_name, char *value);
+void set_diagnostic_state_end_session_flag(const char *parameter_name, const char *value);
+
+/* Arms the diagnostic named by a DiagnosticsState parameter, for requests made
+ * outside a CWMP session. False when it is not a diagnostic parameter. */
+bool cwmp_request_diagnostic(const char *state_parameter);
+bool cwmp_is_diagnostics_state_parameter(const char *parameter_name);
 
 int cwmp_wifi_neighboring__diagnostics(void);
 int cwmp_download_diagnostics(void);

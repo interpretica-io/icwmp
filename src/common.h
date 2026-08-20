@@ -45,6 +45,7 @@
 #define CWMP_MEMCPY(DST, SRC, SIZE) cwmp_memcpy(DST, SRC, SIZE, __func__, __LINE__)
 
 #define BBFDM_OBJECT_NAME "bbfdm"
+#define ICWMPD_OBJECT_NAME "tr069"
 #define MAX_EVENTS 64
 #define MAX_INT32 2147483646
 #define MAX_INT_ID MAX_INT32

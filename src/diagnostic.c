@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "common.h"
+#include "datamodel_interface.h"
 #include "diagnostic.h"
 #include "ubus_utils.h"
 #include "log.h"
@@ -37,6 +38,7 @@ struct diagnostic_input {
 #define WIFINEIBORING_DIAG_CMD "Device.WiFi.NeighboringWiFiDiagnostic()"
 #define PACKET_CAPTURE_DIAG_CMD "Device.PacketCaptureDiagnostics()"
 #define SELF_TEST_DIAG_CMD "Device.SelfTestDiagnostics()"
+#define DIAGNOSTICS_STATE_SUFFIX "DiagnosticsState"
 
 struct diagnostic_input packet_capture[] = {
 	{ "Interface", "Device.PacketCaptureDiagnostics.Interface", NULL },
@@ -209,7 +211,51 @@ static unsigned int get_diagnostic_flag(const char *parameter_name)
 	return 0;
 }
 
-void set_diagnostic_state_end_session_flag(char *parameter_name, char *value)
+bool cwmp_is_diagnostics_state_parameter(const char *parameter_name)
+{
+	size_t len = (size_t)CWMP_STRLEN(parameter_name);
+	size_t tail = strlen(DIAGNOSTICS_STATE_SUFFIX);
+
+	return len > tail && CWMP_STRCMP(parameter_name + len - tail, DIAGNOSTICS_STATE_SUFFIX) == 0;
+}
+
+/* Arms a diagnostic the way SetParameterValues does, for a request that arrives
+ * outside a CWMP session. The inputs an ACS would have cached as it set them are
+ * read back from the data model instead. */
+bool cwmp_request_diagnostic(const char *state_parameter)
+{
+	LIST_HEAD(parameters_list);
+	struct cwmp_dm_parameter *param = NULL;
+	char object[512] = {0};
+	size_t len = (size_t)CWMP_STRLEN(state_parameter);
+	size_t tail = strlen(DIAGNOSTICS_STATE_SUFFIX);
+
+	if (cwmp_is_diagnostics_state_parameter(state_parameter) == false)
+		return false;
+
+	if (get_diagnostic_flag(state_parameter) == 0)
+		return false;
+
+	/* drop the parameter, keeping the dot, so the whole object is fetched */
+	snprintf(object, sizeof(object), "%.*s", (int)(len - tail), state_parameter);
+
+	if (cwmp_get_parameter_values(object, &parameters_list) != NULL) {
+		CWMP_LOG(ERROR, "Could not read the inputs of %s", object);
+		return false;
+	}
+
+	list_for_each_entry (param, &parameters_list, list) {
+		set_diagnostic_parameter_structure_value(param->name, param->value);
+	}
+
+	cwmp_free_all_dm_parameter_list(&parameters_list);
+
+	set_diagnostic_state_end_session_flag(state_parameter, "Requested");
+
+	return true;
+}
+
+void set_diagnostic_state_end_session_flag(const char *parameter_name, const char *value)
 {
 	unsigned int flag = 0;
 

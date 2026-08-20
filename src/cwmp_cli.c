@@ -13,7 +13,9 @@
 
 #include "common.h"
 #include "cwmp_cli.h"
+#include "diagnostic.h"
 #include "notifications.h"
+#include "ubus_utils.h"
 
 LIST_HEAD(parameters_list);
 
@@ -71,6 +73,25 @@ static void display_get_cmd_result(struct cmd_input in __attribute__((unused)), 
 	cwmp_free_all_dm_parameter_list(&parameters_list);
 }
 
+/* The daemon owns the run and reports it to the ACS, so a diagnostic requested
+ * here has to be handed over to it. */
+static void request_diagnostic_if_needed(const char *parameter_name, const char *value)
+{
+	struct blob_buf b = {0};
+
+	if (CWMP_STRCMP(value, "Requested") != 0 || cwmp_is_diagnostics_state_parameter(parameter_name) == false)
+		return;
+
+	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+	bb_add_string(&b, "parameter", parameter_name);
+
+	if (icwmp_ubus_invoke(ICWMPD_OBJECT_NAME, "diagnostic", b.head, NULL, NULL) != 0)
+		fprintf(stderr, "Failed to request the diagnostic: is icwmpd running?\n");
+
+	blob_buf_free(&b);
+}
+
 /*
  * Set_Values
  */
@@ -107,6 +128,8 @@ char *cmd_set_exec_func(struct cmd_input in, union cmd_result *res)
 
 	icwmp_restart_services(RELOAD_END_SESSION, true, false);
 	cwmp_free_modified_uci_list();
+
+	request_diagnostic_if_needed(in.first_input, in.second_input);
 
 	return NULL;
 }
@@ -311,6 +334,10 @@ static void cwmp_cli_help()
 	printf("	del [object] [pkey]				=> delete object\n");
 	printf("	get_notif [path-expr]			=> get parameter notifications\n");
 	printf("	set_notif [path-expr] [notification]	=> set parameter notifications\n");
+	printf("\n");
+	printf("Setting a DiagnosticsState to \"Requested\" runs that diagnostic, e.g.\n");
+	printf("	set Device.IP.Diagnostics.DownloadDiagnostics.DownloadURL http://host/file\n");
+	printf("	set Device.IP.Diagnostics.DownloadDiagnostics.DiagnosticsState Requested\n");
 }
 
 const struct cwmp_cli_command_struct icwmp_commands[] = {
