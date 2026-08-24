@@ -78,7 +78,7 @@
 #define ICWMP_TMP_PATH "/tmp/icwmp"
 #define VENDOR_LOG_SCRIPT "/etc/icwmpd/vendor_log.sh"
 #define FIREWALL_CWMP "/etc/icwmpd/firewall.cwmp cwmp"
-#define PPPOE_ACS_UPDATE_SCRIPT "/etc/icwmpd/pppoe-acs-update.sh"
+#define PPPOE_ACS_UPDATE_SCRIPT "/usr/share/netmngr/pppoe-dhcp-update.sh"
 #define DM_PPP_INTERFACE_PATH "Device\\.PPP\\.Interface\\."
 #define DM_IP_INTERFACE_PATH "Device\\.IP\\.Interface\\."
 #define DEFAULT_CR_TIMEOUT 5 /* In Seconds */
