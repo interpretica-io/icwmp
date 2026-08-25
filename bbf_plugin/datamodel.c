@@ -1548,8 +1548,8 @@ DMLEAF tManagementServerParams[] = {
 {"DefaultActiveNotificationThrottle", &DMWRITE, DMT_UNINT, get_default_active_notification_throttle, set_default_active_notification_throttle, BBFDM_CWMP},
 {"ManageableDeviceNotificationLimit", &DMWRITE, DMT_UNINT, get_manageable_device_notification_limit, set_manageable_device_notification_limit, BBFDM_CWMP},
 #ifdef ICWMP_ENABLE_VENDOR_EXTN
-{BBF_VENDOR_PREFIX"AllowedConnectionRequestIP", &DMWRITE, DMT_STRING, get_allowed_cr_ip, set_allowed_cr_ip, BBFDM_CWMP},
-{BBF_VENDOR_PREFIX"Interface", &DMWRITE, DMT_STRING, get_management_server_interface, set_management_server_interface, BBFDM_CWMP},
+{BBF_VENDOR_PREFIX"AllowedConnectionRequestIP", &DMWRITE, DMT_STRING, get_allowed_cr_ip, set_allowed_cr_ip, BBFDM_BOTH},
+{BBF_VENDOR_PREFIX"Interface", &DMWRITE, DMT_STRING, get_management_server_interface, set_management_server_interface, BBFDM_BOTH},
 #endif
 {0}
 };
