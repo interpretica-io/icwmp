@@ -982,6 +982,79 @@ static int set_manageable_device_notification_limit(char *refparam, struct dmctx
 }
 
 #ifdef ICWMP_ENABLE_VENDOR_EXTN
+static int get_management_server_cert(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
+{
+	char *cert = NULL;
+
+	dmuci_get_option_value_string("cwmp", "cpe", "client_cert_path", &cert);
+
+	return _bbfdm_get_references(ctx, "Device.Security.Certificate.", "Path", cert, value);
+}
+
+static int set_management_server_cert(char *refparam, struct dmctx *ctx, void *data, char *instance, char *value, int action)
+{
+	char *allowed_objects[] = {"Device.Security.Certificate.", NULL};
+	struct dm_reference reference = {0};
+
+	bbfdm_get_reference_linker(ctx, value, &reference);
+
+	switch (action) {
+		case VALUECHECK:
+			if (DM_STRLEN(value) == 0)
+				return FAULT_9007;
+
+			if (dm_validate_allowed_objects(ctx, &reference, allowed_objects))
+				return FAULT_9007;
+
+			return 0;
+		case VALUESET:
+			dmuci_set_value("cwmp", "cpe", "client_cert_path", reference.value);
+			dmuci_set_value("cwmp", "cpe", "client_key_path", reference.value);
+			return 0;
+	}
+	return 0;
+}
+
+static int get_management_server_cacert(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
+{
+	char *cert = NULL;
+	char buf[1024] = {0};
+
+	dmuci_get_option_value_string("cwmp", "acs", "ssl_capath", &cert);
+
+	bbfdm_get_references(ctx, MATCH_FIRST, "Device.Security.CABundle.", "Path", cert, buf, sizeof(buf));
+	bbfdm_get_references(ctx, MATCH_FIRST, "Device.Security.Certificate.", "Path", cert, buf, sizeof(buf));
+
+	*value = dmstrdup(buf);
+
+	return 0;
+}
+
+static int set_management_server_cacert(char *refparam, struct dmctx *ctx, void *data, char *instance, char *value, int action)
+{
+	char *allowed_objects[] = {"Device.Security.CABundle.",
+				   "Device.Security.Certificate.",
+				   NULL};
+	struct dm_reference reference = {0};
+
+	bbfdm_get_reference_linker(ctx, value, &reference);
+
+	switch (action) {
+		case VALUECHECK:
+			if (DM_STRLEN(value) == 0)
+				return FAULT_9007;
+
+			if (dm_validate_allowed_objects(ctx, &reference, allowed_objects))
+				return FAULT_9007;
+
+			return 0;
+		case VALUESET:
+			dmuci_set_value("cwmp", "acs", "ssl_capath", reference.value);
+			return 0;
+	}
+	return 0;
+}
+
 static int get_management_server_interface(char *refparam, struct dmctx *ctx, void *data, char *instance, char **value)
 {
 	char *ifname = NULL;
@@ -1550,6 +1623,8 @@ DMLEAF tManagementServerParams[] = {
 #ifdef ICWMP_ENABLE_VENDOR_EXTN
 {BBF_VENDOR_PREFIX"AllowedConnectionRequestIP", &DMWRITE, DMT_STRING, get_allowed_cr_ip, set_allowed_cr_ip, BBFDM_BOTH},
 {BBF_VENDOR_PREFIX"Interface", &DMWRITE, DMT_STRING, get_management_server_interface, set_management_server_interface, BBFDM_BOTH},
+{BBF_VENDOR_PREFIX"Certificate", &DMWRITE, DMT_STRING, get_management_server_cert, set_management_server_cert, BBFDM_BOTH},
+{BBF_VENDOR_PREFIX"CACertificate", &DMWRITE, DMT_STRING, get_management_server_cacert, set_management_server_cacert, BBFDM_BOTH},
 #endif
 {0}
 };
