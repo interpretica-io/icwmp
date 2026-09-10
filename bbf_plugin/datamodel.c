@@ -1000,16 +1000,17 @@ static int set_management_server_cert(char *refparam, struct dmctx *ctx, void *d
 
 	switch (action) {
 		case VALUECHECK:
+			// empty value clears the configured certificate
 			if (DM_STRLEN(value) == 0)
-				return FAULT_9007;
+				return 0;
 
 			if (dm_validate_allowed_objects(ctx, &reference, allowed_objects))
 				return FAULT_9007;
 
 			return 0;
 		case VALUESET:
-			dmuci_set_value("cwmp", "cpe", "client_cert_path", reference.value);
-			dmuci_set_value("cwmp", "cpe", "client_key_path", reference.value);
+			dmuci_set_value("cwmp", "cpe", "client_cert_path", reference.value ? reference.value : "");
+			dmuci_set_value("cwmp", "cpe", "client_key_path", reference.value ? reference.value : "");
 			return 0;
 	}
 	return 0;
@@ -1041,15 +1042,16 @@ static int set_management_server_cacert(char *refparam, struct dmctx *ctx, void 
 
 	switch (action) {
 		case VALUECHECK:
+			// empty value clears the configured certificate
 			if (DM_STRLEN(value) == 0)
-				return FAULT_9007;
+				return 0;
 
 			if (dm_validate_allowed_objects(ctx, &reference, allowed_objects))
 				return FAULT_9007;
 
 			return 0;
 		case VALUESET:
-			dmuci_set_value("cwmp", "acs", "ssl_capath", reference.value);
+			dmuci_set_value("cwmp", "acs", "ssl_capath", reference.value ? reference.value : "");
 			return 0;
 	}
 	return 0;
