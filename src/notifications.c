@@ -10,6 +10,7 @@
  */
 
 #include <netdb.h>
+#include <sys/socket.h>
 #include <fcntl.h>
 #include <json-c/json.h>
 
@@ -937,11 +938,19 @@ static void send_udp_message(struct addrinfo *servaddr, char *msg)
 		return;
 	}
 	fd = socket(servaddr->ai_family, SOCK_DGRAM, 0);
+	if (fd < 0)
+		return;
 
-	if (fd >= 0) {
-		sendto(fd, msg, strlen(msg), 0, servaddr->ai_addr, servaddr->ai_addrlen);
+	const char *dev = cwmp_ctx.net.l3_device;
+	if (CWMP_STRLEN(dev) == 0 ||
+	    setsockopt(fd, SOL_SOCKET, SO_BINDTODEVICE, dev, strlen(dev) + 1) < 0) {
+		CWMP_LOG(ERROR, "notifications %s: cannot bind to l3 device [%s]", __FUNCTION__, dev);
 		close(fd);
+		return;
 	}
+
+	sendto(fd, msg, strlen(msg), 0, servaddr->ai_addr, servaddr->ai_addrlen);
+	close(fd);
 }
 
 void del_list_lw_notify(struct cwmp_dm_parameter *dm_parameter)

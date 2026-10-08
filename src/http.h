@@ -30,6 +30,7 @@ static inline void http_set_protocols(CURL *c)
 }
 
 void http_set_timeout(void);
+void icwmp_curl_set_interface(CURL *c, const char *l3_device);
 
 int icwmp_http_client_init();
 void icwmp_http_client_exit(void);

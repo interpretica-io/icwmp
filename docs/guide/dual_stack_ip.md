@@ -23,3 +23,5 @@ While the CPE must prioritize the IPv6, so it starts by checking if IPv6 is work
 ### Dual Stack configuration
 
 - cwmp.cpe.default_wan_interface: this is the interface name that is used to check the connection with IPv4/IPv6.
+
+icwmpd resolves the l3 device of `cwmp.cpe.default_wan_interface` from `network.interface.<name> status` and binds all CWMP traffic (ACS sessions, file transfers and UDP lightweight notifications) to it. Until the l3 device is available, icwmpd keeps retrying and does not start a session.

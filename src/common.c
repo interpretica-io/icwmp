@@ -971,14 +971,15 @@ int copy_file(const char *source_file, const char *target_file)
 	return 0;
 }
 
-static void ubus_network_interface_callback(struct ubus_request *req __attribute__((unused)), int type __attribute__((unused)), struct blob_attr *msg)
+static void ubus_network_interface_callback(struct ubus_request *req, int type __attribute__((unused)), struct blob_attr *msg)
 {
+	char *l3_buf = (char *)req->priv;
 	struct blob_attr *tb[1] = {0};
 	struct blobmsg_policy p[1] = {
 			{ "l3_device", BLOBMSG_TYPE_STRING }
 	};
 
-	if (msg == NULL)
+	if (msg == NULL || l3_buf == NULL)
 		return;
 
 	blobmsg_parse(p, 1, tb, blobmsg_data(msg), blobmsg_len(msg));
@@ -990,9 +991,33 @@ static void ubus_network_interface_callback(struct ubus_request *req __attribute
 	if (!CWMP_STRLEN(l3_device))
 		return;
 
-	snprintf(cwmp_ctx.net.interface, sizeof(cwmp_ctx.net.interface), "%s", l3_device);
+	snprintf(l3_buf, IFNAMSIZ, "%s", l3_device);
+}
 
-	CWMP_LOG(DEBUG, "CWMP IFACE - interface: %s && l3_name: %s", cwmp_ctx.conf.default_wan_iface, cwmp_ctx.net.interface);
+int icwmp_resolve_l3_device(void)
+{
+	struct blob_buf b = {0};
+	char network_interface[64];
+	char l3_device[IFNAMSIZ] = {0};
+
+	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
+	blob_buf_init(&b, 0);
+
+	snprintf(network_interface, sizeof(network_interface), "network.interface.%s", cwmp_ctx.conf.default_wan_iface);
+
+	int e = icwmp_ubus_invoke(network_interface, "status", b.head, ubus_network_interface_callback, l3_device);
+
+	blob_buf_free(&b);
+
+	snprintf(cwmp_ctx.net.l3_device, sizeof(cwmp_ctx.net.l3_device), "%s", (e == 0) ? l3_device : "");
+
+	if (CWMP_STRLEN(cwmp_ctx.net.l3_device) == 0) {
+		CWMP_LOG(ERROR, "CWMP IFACE - failed to resolve l3 device of interface: %s", cwmp_ctx.conf.default_wan_iface);
+		return CWMP_GEN_ERR;
+	}
+
+	CWMP_LOG(DEBUG, "CWMP IFACE - interface: %s && l3_name: %s", cwmp_ctx.conf.default_wan_iface, cwmp_ctx.net.l3_device);
+	return CWMP_OK;
 }
 
 static bool is_ipv6_addr_available(const char *device)
@@ -1045,24 +1070,7 @@ bool is_ipv6_enabled(void)
 	if (cwmp_ctx.conf.force_ipv4 == true)
 		return false;
 
-	if (CWMP_STRLEN(cwmp_ctx.net.interface) == 0) {
-		struct blob_buf b = {0};
-		char network_interface[64];
-
-		CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
-		blob_buf_init(&b, 0);
-
-		snprintf(network_interface, sizeof(network_interface), "network.interface.%s", cwmp_ctx.conf.default_wan_iface);
-
-		int e = icwmp_ubus_invoke(network_interface, "status", b.head, ubus_network_interface_callback, NULL);
-
-		blob_buf_free(&b);
-
-		if (e != 0 || CWMP_STRLEN(cwmp_ctx.net.interface) == 0)
-			return false;
-	}
-
-	if (!is_ipv6_addr_available(cwmp_ctx.net.interface))
+	if (!is_ipv6_addr_available(cwmp_ctx.net.l3_device))
 		return false;
 
 	return true;

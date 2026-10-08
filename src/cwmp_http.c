@@ -76,8 +76,7 @@ int icwmp_check_http_connection(void)
 			curl_easy_setopt(c, CURLOPT_IPRESOLVE, resolve);
 			curl_easy_setopt(c, CURLOPT_TIMEOUT, 2L);
 
-			if (cwmp_ctx.net.use_curl_ifname && CWMP_STRLEN(cwmp_ctx.net.interface))
-				curl_easy_setopt(c, CURLOPT_INTERFACE, cwmp_ctx.net.interface);
+			icwmp_curl_set_interface(c, cwmp_ctx.net.l3_device);
 
 			ret = curl_easy_perform(c);
 			if(ret == CURLE_OK) {

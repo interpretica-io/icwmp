@@ -555,41 +555,7 @@
                       <div class="td_row_odd">wan</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Configure the default wan interface that will be used for IPv4/IPv6 connection.</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_even">
-                      <div class="td_row_even">interface</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">string</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">no</div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even"></div>
-                    </td>
-                    <td class="td_row_even">
-                      <div class="td_row_even">Use this option to define l3 device ifname directly, if this option is used default_wan_interface shall be ignored</div>
-                    </td>
-                  </tr>
-                  <tr>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">use_curl_ifname</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">boolean</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">no</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">false</div>
-                    </td>
-                    <td class="td_row_odd">
-                      <div class="td_row_odd">If this option is set, then cwmp shall use l3 device ifname as CURLOPT_INTERFACE</div>
+                      <div class="td_row_odd">Configure the default wan interface that will be used for IPv4/IPv6 connection. This interface is used for all CWMP traffic (sessions, file transfers and UDP lightweight notifications).</div>
                     </td>
                   </tr>
                   <tr>

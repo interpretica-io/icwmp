@@ -21,6 +21,7 @@
 #include "subprocess.h"
 #include "session.h"
 #include "uci_utils.h"
+#include "http.h"
 
 #ifndef BBF_VENDOR_PREFIX
 #define BBF_VENDOR_PREFIX "X_IOWRT_EU_"
@@ -114,8 +115,7 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		file_transfer_set_protocols(curl);
 
 		// Use l3 interface name
-		if (interface && CWMP_STRLEN(interface))
-			curl_easy_setopt(curl, CURLOPT_INTERFACE, interface);
+		icwmp_curl_set_interface(curl, interface);
 
 		if (file_path == NULL)
 			file_path = "/tmp/download_file";
@@ -198,8 +198,8 @@ int download_file_in_subprocess(const char *file_path, const char *url, const ch
 	blobmsg_add_string(&bbuf, "username", username ? username : "");
 	blobmsg_add_string(&bbuf, "password", password ? password : "");
 
-	if (cwmp_ctx.net.use_curl_ifname && CWMP_STRLEN(cwmp_ctx.net.interface))
-		blobmsg_add_string(&bbuf, "interface", cwmp_ctx.net.interface);
+	if (CWMP_STRLEN(cwmp_ctx.net.l3_device))
+		blobmsg_add_string(&bbuf, "interface", cwmp_ctx.net.l3_device);
 
 	char *download_task = blobmsg_format_json(bbuf.head, true);
 	blob_buf_free(&bbuf);

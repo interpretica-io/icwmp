@@ -279,10 +279,8 @@ static void config_get_cpe_elements(struct uci_section *s)
 		UCI_CPE_KEEP_OPCONF,
 		UCI_CPE_CONFIG_SCOPE,
 		UCI_CPE_DEFAULT_WAN_IFACE,
-		UCI_CPE_INTERFACE,
 		UCI_CPE_CLOCK_SYNC_TIMEOUT,
 		UCI_CPE_ENABLE,
-		UCI_CPE_USE_CURL_IFNAME,
 		UCI_CPE_DISABLE_DATATYPE_CHECK,
 		UCI_CPE_ALLOWED_CR_IP,
 		UCI_CPE_BIND_RETRIES,
@@ -310,10 +308,8 @@ static void config_get_cpe_elements(struct uci_section *s)
 		[UCI_CPE_CONFIG_SCOPE] = { .name = "ConfigScope", .type = UCI_TYPE_STRING },
 		[UCI_CPE_KEEP_OPCONF] = { .name = "KeepOpConf", .type = UCI_TYPE_STRING },
 		[UCI_CPE_DEFAULT_WAN_IFACE] = { .name = "default_wan_interface", .type = UCI_TYPE_STRING },
-		[UCI_CPE_INTERFACE] = { .name = "interface", .type = UCI_TYPE_STRING },
 		[UCI_CPE_CLOCK_SYNC_TIMEOUT] = { .name = "clock_sync_timeout", .type = UCI_TYPE_STRING },
 		[UCI_CPE_ENABLE] = { .name = "enable", .type = UCI_TYPE_STRING },
-		[UCI_CPE_USE_CURL_IFNAME] = { .name = "use_curl_ifname", .type = UCI_TYPE_STRING },
 		[UCI_CPE_DISABLE_DATATYPE_CHECK] = { .name = "disable_datatype_check", .type = UCI_TYPE_STRING },
 		[UCI_CPE_ALLOWED_CR_IP] = { .name = "allowed_cr_ip", .type = UCI_TYPE_LIST },
 		[UCI_CPE_BIND_RETRIES] = { .name = "bind_retries", .type = UCI_TYPE_STRING },
@@ -441,22 +437,15 @@ static void config_get_cpe_elements(struct uci_section *s)
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe keep config scope: %s", cwmp_ctx.conf.cpe_config_scope);
 
-	char *value = get_value_from_uci_option(cpe_tb[UCI_CPE_INTERFACE]);
-	if ((CWMP_STRLEN(cwmp_ctx.net.interface) == 0) && (CWMP_STRLEN(value) != 0)) {
-		snprintf(cwmp_ctx.net.interface, sizeof(cwmp_ctx.net.interface), "%s", value);
-	}
-	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe INTERFACE resolved[%s], defined [%s]", cwmp_ctx.net.interface, value);
-
-	value = get_value_from_uci_option(cpe_tb[UCI_CPE_DEFAULT_WAN_IFACE]);
+	char *value = get_value_from_uci_option(cpe_tb[UCI_CPE_DEFAULT_WAN_IFACE]);
 	char *wan_intf = CWMP_STRLEN(value) ? value : "wan";
 
 	if (strcmp(cwmp_ctx.conf.default_wan_iface, wan_intf) != 0) {
 		snprintf(cwmp_ctx.conf.default_wan_iface, sizeof(cwmp_ctx.conf.default_wan_iface), "%s", wan_intf);
+		// default wan interface changed, l3 device must be resolved again
+		cwmp_ctx.net.l3_device[0] = '\0';
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe default_wan_interface: %s", cwmp_ctx.conf.default_wan_iface);
-
-	cwmp_ctx.net.use_curl_ifname = str_to_bool(get_value_from_uci_option(cpe_tb[UCI_CPE_USE_CURL_IFNAME]));
-	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe use ifname in curl: %d", cwmp_ctx.net.use_curl_ifname);
 
 	cwmp_ctx.conf.clock_sync_timeout = DEFAULT_SYNC_TIMEOUT;
 	char *sync_time = get_value_from_uci_option(cpe_tb[UCI_CPE_CLOCK_SYNC_TIMEOUT]);

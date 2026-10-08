@@ -133,8 +133,12 @@ void cwmp_config_load()
 
 	global_conf_init();
 
-	cwmp_ctx.net.ipv6_status = is_ipv6_enabled();
-	error = icwmp_check_http_connection();
+	error = icwmp_resolve_l3_device();
+	if (error == CWMP_OK) {
+		cwmp_ctx.net.ipv6_status = is_ipv6_enabled();
+		error = icwmp_check_http_connection();
+	}
+
 	if (error != CWMP_OK && dhcp_discovered_acs() == true) {
 		gettimeofday(&start_time, NULL);
 	}
@@ -188,11 +192,14 @@ void cwmp_config_load()
 			}
 		}
 
-		CWMP_LOG(DEBUG, "Init: failed to check http connection");
+		CWMP_LOG(DEBUG, "Init: failed to resolve l3 device or check http connection");
 		sleep(UCI_OPTION_READ_INTERVAL);
 		global_conf_init();
-		cwmp_ctx.net.ipv6_status = is_ipv6_enabled();
-		error = icwmp_check_http_connection();
+		error = icwmp_resolve_l3_device();
+		if (error == CWMP_OK) {
+			cwmp_ctx.net.ipv6_status = is_ipv6_enabled();
+			error = icwmp_check_http_connection();
+		}
 	}
 
 	if (dhcp_discovered_acs() == true) {

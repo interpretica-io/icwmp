@@ -125,6 +125,18 @@ static void http_set_security_options()
 	}
 }
 
+void icwmp_curl_set_interface(CURL *c, const char *l3_device)
+{
+	char ifname[IFNAMSIZ + 4] = {0};
+
+	if (c == NULL || CWMP_STRLEN(l3_device) == 0)
+		return;
+
+	// "if!" forces curl to treat the value as an interface name only, never as an IP or hostname
+	snprintf(ifname, sizeof(ifname), "if!%s", l3_device);
+	curl_easy_setopt(c, CURLOPT_INTERFACE, ifname);
+}
+
 static void http_set_connection_options()
 {
 	curl_easy_setopt(curl, CURLOPT_URL, cwmp_ctx.conf.acs_url);
@@ -140,8 +152,7 @@ static void http_set_connection_options()
 	curl_easy_setopt(curl, CURLOPT_IPRESOLVE, cwmp_ctx.net.ip_resolve);
 
 
-	if (cwmp_ctx.net.use_curl_ifname && CWMP_STRLEN(cwmp_ctx.net.interface))
-		curl_easy_setopt(curl, CURLOPT_INTERFACE, cwmp_ctx.net.interface);
+	icwmp_curl_set_interface(curl, cwmp_ctx.net.l3_device);
 }
 
 static bool valid_cookie_path(const char *cookie)

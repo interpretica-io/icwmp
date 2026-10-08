@@ -71,6 +71,9 @@ static void interface_update_handler(struct ubus_context *ctx __attribute__((unu
 	if (CWMP_STRCMP(intf_up, "ifup") != 0 || CWMP_STRCMP(cwmp_ctx.conf.default_wan_iface, intf_name) != 0)
 		return;
 
+	// l3 device of the default wan interface may have changed, e.g. proto changed from dhcp to pppoe
+	icwmp_resolve_l3_device();
+
 	/* If the last session was failure then schedule a session */
 	if (cwmp_ctx.session->session_status.last_status == SESSION_FAILURE) {
 		CWMP_LOG(INFO, "Schedule session for interface_update on %s, since last session was failure", intf_name);

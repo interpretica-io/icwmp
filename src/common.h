@@ -24,6 +24,7 @@
 #include <libubox/uloop.h>
 #include <netinet/in.h>
 #include <arpa/inet.h>
+#include <net/if.h>
 
 #ifndef FREE
 #define FREE(x) do { if(x) {free(x); x = NULL;} } while (0)
@@ -126,8 +127,7 @@ typedef struct env {
 struct connection {
 	long ip_resolve;
 	bool ipv6_status;
-	bool use_curl_ifname;
-	char interface[BUF_SIZE_16];
+	char l3_device[IFNAMSIZ];
 };
 
 typedef struct config {
@@ -718,6 +718,7 @@ bool icwmp_validate_int_in_range(const char *arg, int min, int max);
 char *string_to_hex(const unsigned char *str, size_t size);
 int copy_file(const char *source_file, const char *target_file);
 int icwmp_check_http_connection(void);
+int icwmp_resolve_l3_device(void);
 bool is_ipv6_enabled(void);
 bool is_ipv6_status_changed(void);
 int get_time(time_t t_time, char *local_time, size_t len);

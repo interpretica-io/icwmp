@@ -363,7 +363,8 @@ void start_cwmp_session(void)
 		return;
 	}
 
-	if (cwmp_ctx.session->session_status.last_status == SESSION_FAILURE) {
+	if (cwmp_ctx.session->session_status.last_status == SESSION_FAILURE ||
+	    CWMP_STRLEN(cwmp_ctx.net.l3_device) == 0) {
 		cwmp_config_load();
 	}
 

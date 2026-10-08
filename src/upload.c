@@ -25,6 +25,7 @@
 #include "session.h"
 #include "uci_utils.h"
 #include "ubus_utils.h"
+#include "http.h"
 
 #define CURL_TIMEOUT 30
 
@@ -141,8 +142,7 @@ static long upload_file(const char *file_path, const char *url, const char *user
 		curl_easy_setopt(curl, CURLOPT_INFILESIZE_LARGE, (curl_off_t)file_info.st_size);
 
 		// Use l3 interface name
-		if (CWMP_STRLEN(interface))
-			curl_easy_setopt(curl, CURLOPT_INTERFACE, interface);
+		icwmp_curl_set_interface(curl, interface);
 
 		res = curl_easy_perform(curl);
 		if (res != CURLE_OK) {
@@ -215,8 +215,8 @@ int upload_file_in_subprocess(const char *file_path, const char *url, const char
 	blobmsg_add_string(&bbuf, "username", username);
 	blobmsg_add_string(&bbuf, "password", password);
 
-	if (cwmp_ctx.net.use_curl_ifname && CWMP_STRLEN(cwmp_ctx.net.interface))
-		blobmsg_add_string(&bbuf, "interface", cwmp_ctx.net.interface);
+	if (CWMP_STRLEN(cwmp_ctx.net.l3_device))
+		blobmsg_add_string(&bbuf, "interface", cwmp_ctx.net.l3_device);
 
 	char *upload_task = blobmsg_format_json(bbuf.head, true);
 	blob_buf_free(&bbuf);
