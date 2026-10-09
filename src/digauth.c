@@ -492,10 +492,9 @@ int validate_http_digest_auth(const char *http_meth, const char *uri, const char
 			    param[E_QOP].value, ha2, resp, sizeof(resp));
 
 	if (CWMP_STRCMP(resp, param[E_RESPONSE].value) != 0) {
-		CWMP_LOG(ERROR, "Authentication failed due to response, rec(%s) calc(%s)", param[E_RESPONSE].value, resp);
-		CWMP_LOG(ERROR, "## received nonce:(%s) nc:(%s) usr:(%s)", param[E_NONCE].value, param[E_NC].value, usr);
-		CWMP_LOG(ERROR, "## rlm:(%s) psw:(%s) meth:(%s)", rlm, psw, http_meth);
-		CWMP_LOG(ERROR, "## cnonce:(%s)", param[E_CNONCE].value);
+		CWMP_LOG(ERROR, "Authentication failed due to response mismatch");
+		CWMP_LOG(DEBUG, "## received response:(%s) nonce:(%s) nc:(%s) usr:(%s)", param[E_RESPONSE].value, param[E_NONCE].value, param[E_NC].value, usr);
+		CWMP_LOG(DEBUG, "## rlm:(%s) meth:(%s) cnonce:(%s)", rlm, http_meth, param[E_CNONCE].value);
 		return 0;
 	}
 

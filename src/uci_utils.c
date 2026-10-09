@@ -175,7 +175,7 @@ static void config_get_acs_elements(struct uci_section *s)
 	CWMP_LOG(DEBUG, "CWMP CONFIG - acs username: %s", cwmp_ctx.conf.acs_userid);
 
 	snprintf(cwmp_ctx.conf.acs_passwd, sizeof(cwmp_ctx.conf.acs_passwd), "%s", get_value_from_uci_option(acs_tb[UCI_ACS_PASSWR]));
-	CWMP_LOG(DEBUG, "CWMP CONFIG - acs password: %s", cwmp_ctx.conf.acs_passwd);
+	CWMP_LOG(DEBUG, "CWMP CONFIG - acs password: %s", CWMP_STRLEN(cwmp_ctx.conf.acs_passwd) ? "<set>" : "<empty>");
 
 	char *cert = get_value_from_uci_option(acs_tb[UCI_ACS_SSL_CAPATH]);
 	if (folder_exists(cert) == true) {
@@ -328,7 +328,7 @@ static void config_get_cpe_elements(struct uci_section *s)
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe username: %s", cwmp_ctx.conf.cpe_userid);
 
 	snprintf(cwmp_ctx.conf.cpe_passwd, sizeof(cwmp_ctx.conf.cpe_passwd), "%s", get_value_from_uci_option(cpe_tb[UCI_CPE_PASSWD]));
-	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe password: %s", cwmp_ctx.conf.cpe_passwd);
+	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe password: %s", CWMP_STRLEN(cwmp_ctx.conf.cpe_passwd) ? "<set>" : "<empty>");
 
 	cwmp_ctx.conf.cr_timeout = DEFAULT_CR_TIMEOUT;
 	char *tm_out = get_value_from_uci_option(cpe_tb[UCI_CPE_CON_REQ_TIMEOUT]);
