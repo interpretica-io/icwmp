@@ -67,81 +67,41 @@ static struct uci_section* get_autonomous_notify_section(const char *sec_name)
 
 static void get_option125_suboption(char *data, int option, char *dst, int dst_len)
 {
-	int data_len = 0, len = 0;
-	char *pos = NULL;
-
-	data_len = DM_STRLEN(data);
-
-	if (data_len == 0)
-		return;
+	const char *len_key, *val_key, *pos;
+	int len = 0;
 
 	switch (option) {
 	case OPT_OUI:
-		pos = strstr(data, "oui_len");
-		if (pos == NULL)
-			return;
-
-		sscanf(pos, "oui_len=%d", &len);
-		pos = strstr(data, "device_oui=");
-		if (pos == NULL)
-			return;
-
-		pos = pos + 11;
-		if (pos >= (data + data_len))
-			return;
-
-		if (len >= dst_len)
-			len = dst_len;
-		else
-			len = len + 1;
-
-		snprintf(dst, len, "%s", pos);
+		len_key = " oui_len=";
+		val_key = " device_oui=";
 		break;
 	case OPT_SERIAL:
-		pos = strstr(data, "serial_len");
-		if (pos == NULL)
-			return;
-
-		sscanf(pos, "serial_len=%d", &len);
-		pos = strstr(data, "device_serial=");
-		if (pos == NULL)
-			return;
-
-		pos = pos + 14;
-		if (pos >= (data + data_len))
-			return;
-
-		if (len >= dst_len)
-			len = dst_len;
-		else
-			len = len + 1;
-
-		snprintf(dst, len, "%s", pos);
+		len_key = " serial_len=";
+		val_key = " device_serial=";
 		break;
 	case OPT_CLASS:
-		pos = strstr(data, "class_len");
-		if (pos == NULL)
-			return;
-
-		sscanf(pos, "class_len=%d", &len);
-		pos = strstr(data, "device_class=");
-		if (pos == NULL)
-			return;
-
-		pos = pos + 13;
-		if (pos >= (data + data_len))
-			return;
-
-		if (len >= dst_len)
-			len = dst_len;
-		else
-			len = len + 1;
-
-		snprintf(dst, len, "%s", pos);
+		len_key = " class_len=";
+		val_key = " device_class=";
 		break;
 	default:
 		return;
 	}
+
+	if (DM_STRLEN(data) == 0 || dst_len <= 0)
+		return;
+
+	pos = strstr(data, len_key);
+	if (pos == NULL || sscanf(pos + strlen(len_key), "%d", &len) != 1 || len <= 0)
+		return;
+
+	pos = strstr(data, val_key);
+	if (pos == NULL)
+		return;
+
+	if (len >= dst_len)
+		len = dst_len - 1;
+
+	snprintf(dst, len + 1, "%s", pos + strlen(val_key));
 }
 
 static bool is_active_host(const char *mac, json_object *res)
