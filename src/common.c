@@ -1507,6 +1507,9 @@ bool is_file_json(FILE *f)
 
 void remove_file(const char *file)
 {
+	if (file == NULL || !file_exists(file))
+		return;
+
 #ifdef DEBUG_KEEP_FILE
 	CWMP_LOG(ERROR, "Keeping the file [%s] for debugging", file);
 #else
