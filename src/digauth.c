@@ -133,6 +133,8 @@ static void get_hexstring(unsigned const char *hash, int len, char *hexstr, int 
 
 static void get_value_from_header(const char *data)
 {
+	clear_param_values();
+
 	if (CWMP_STRLEN(data) == 0)
 		return;
 
@@ -140,8 +142,6 @@ static void get_value_from_header(const char *data)
 	char header[header_len];
 	CWMP_MEMSET(header, 0, header_len);
 	CWMP_STRNCPY(header, data, header_len);
-
-	clear_param_values();
 
 	char *start = strtok(header, ",");
 	while (start) {
