@@ -554,8 +554,7 @@ static void load_schedule_download(mxml_node_t *tree)
 		}
 	}
 	list_add(&(download_request->list), ilist->prev);
-	if (download_request->timewindowstruct[0].windowstart != 0)
-		count_download_queue++;
+	count_download_queue++;
 	cwmp_set_end_session(END_SESSION_SCHEDULE_DOWNLOAD);
 }
 

@@ -11,6 +11,8 @@
  *
  */
 
+#include <limits.h>
+
 #include "rpc.h"
 
 #include "download.h"
@@ -2042,6 +2044,12 @@ fault:
 	return 0;
 }
 
+static bool is_valid_sched_window_mode(const char *mode)
+{
+	return CWMP_STRCMP(mode, "1 At Any Time") == 0 || CWMP_STRCMP(mode, "2 Immediately") == 0 ||
+	       CWMP_STRCMP(mode, "3 When Idle") == 0;
+}
+
 /*
  * [RPC CPE]: ScheduleDownload
  */
@@ -2085,9 +2093,9 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	sched_download_xml_attrs.file_size = &schedule_download->file_size;
 	sched_download_xml_attrs.target_file_name = &schedule_download->target_file_name;
 
-	struct xml_tag_validation scheddownload_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}, {"TargetFileName", VALIDATE_STR_SIZE, 0, 256}};
+	struct xml_tag_validation scheddownload_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"FileSize", VALIDATE_UNINT, 0, 0}, {"TargetFileName", VALIDATE_STR_SIZE, 0, 256}, {"WindowStart", VALIDATE_UNINT, 0, 0}, {"WindowEnd", VALIDATE_UNINT, 0, 0}, {"MaxRetries", VALIDATE_INT_RANGE, -1, INT_MAX}};
 	sched_download_xml_attrs.validations = scheddownload_validation;
-	sched_download_xml_attrs.nbre_validations = 7;
+	sched_download_xml_attrs.nbre_validations = 10;
 
 	LIST_HEAD(time_window_intervals);
 	sched_download_xml_attrs.data_list = &time_window_intervals;
@@ -2095,35 +2103,35 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	error = load_xml_node_data(SOAP_REQ_SCHEDDOWN, n, &sched_download_xml_attrs);
 
 	if (error) {
+		cwmp_free_all_xml_data_list(&time_window_intervals);
 		snprintf(err_msg, sizeof(err_msg), "Failed to load data from ScheduleDownload request message");
 		goto fault;
 	}
 
+	// Parser prepends entries, walk in reverse to keep the request order
 	struct xml_list_data *list_data = NULL;
-	if (time_window_intervals.next) {
-		i++;
-		list_data = container_of(time_window_intervals.next, struct xml_list_data, list);
-		schedule_download->timewindowstruct[0].windowmode = list_data->windowmode;
-		schedule_download->timewindowstruct[0].usermessage = list_data->usermessage;
-		schedule_download->timewindowstruct[0].maxretries = list_data->max_retries;
-		schedule_download_delay[0] = list_data->windowstart;
-		schedule_download_delay[1] = list_data->windowend;
-		if (time_window_intervals.next->next) {
-			i++;
-			list_data = container_of(time_window_intervals.next->next, struct xml_list_data, list);
-			schedule_download->timewindowstruct[1].windowmode = list_data->windowmode;
-			schedule_download->timewindowstruct[1].usermessage = list_data->usermessage;
-			schedule_download->timewindowstruct[1].maxretries = list_data->max_retries;
-			schedule_download_delay[2] = list_data->windowstart;
-			schedule_download_delay[3] = list_data->windowend;
+	list_for_each_entry_reverse(list_data, &time_window_intervals, list) {
+		if (i < 2) {
+			schedule_download->timewindowstruct[i].windowmode = list_data->windowmode;
+			schedule_download->timewindowstruct[i].usermessage = list_data->usermessage;
+			schedule_download->timewindowstruct[i].maxretries = list_data->max_retries;
+			schedule_download_delay[i * 2] = list_data->windowstart;
+			schedule_download_delay[i * 2 + 1] = list_data->windowend;
+			list_data->windowmode = NULL;
+			list_data->usermessage = NULL;
 		}
+		i++;
 	}
+	cwmp_free_all_xml_data_list(&time_window_intervals);
 
 	schedule_download->filetype = get_download_filetype(schedule_download->file_type);
 	if (check_valid_download_filetypes(schedule_download->filetype) == false) {
 		error = FAULT_CPE_INVALID_ARGUMENTS;
 		snprintf(err_msg, sizeof(err_msg), "Invalid file type: (%s)", schedule_download->file_type ? schedule_download->file_type : "");
-	} else if ((CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "1 At Any Time") && CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "2 Immediately") && CWMP_STRCMP(schedule_download->timewindowstruct[0].windowmode, "3 When Idle")) || (CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "1 At Any Time") && CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "2 Immediately") && CWMP_STRCMP(schedule_download->timewindowstruct[1].windowmode, "3 When Idle"))) {
+	} else if (i == 0 || i > 2) {
+		error = FAULT_CPE_INVALID_ARGUMENTS;
+		snprintf(err_msg, sizeof(err_msg), "TimeWindowList must have one or two TimeWindowStruct, received %d", i);
+	} else if (!is_valid_sched_window_mode(schedule_download->timewindowstruct[0].windowmode) || (i == 2 && !is_valid_sched_window_mode(schedule_download->timewindowstruct[1].windowmode))) {
 		error = FAULT_CPE_REQUEST_DENIED;
 		snprintf(err_msg, sizeof(err_msg), "Invalid window mode => TimeWindowStruct[1].WindowMode (%s), TimeWindowStruct[2].WindowMode (%s)",
 			schedule_download->timewindowstruct[0].windowmode ? schedule_download->timewindowstruct[0].windowmode : "",
@@ -2142,7 +2150,7 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 		error = FAULT_CPE_FILE_TRANSFER_UNSUPPORTED_PROTOCOL;
 		snprintf(err_msg, sizeof(err_msg), "Invalid file type: (%s)", schedule_download->url);
 	} else {
-		for (j = 0; j < 3; j++) {
+		for (j = 0; j < i * 2 - 1; j++) {
 			if (schedule_download_delay[j] > schedule_download_delay[j + 1]) {
 				error = FAULT_CPE_INVALID_ARGUMENTS;
 				snprintf(err_msg, sizeof(err_msg), "Invalid window start-end=> TimeWindowStruct[1].WindowStart (%ld), \
@@ -2157,6 +2165,20 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	if (error != FAULT_CPE_NO_FAULT)
 		goto fault;
 
+	// Use one time reference, so a window starting now is not seen as already started
+	time_t now = time(NULL);
+	while (i > 0) {
+		i--;
+		schedule_download->timewindowstruct[i].windowstart = now + schedule_download_delay[i * 2];
+		schedule_download->timewindowstruct[i].windowend = now + schedule_download_delay[i * 2 + 1];
+	}
+
+	if ((schedule_download->timewindowstruct[0].windowstart < now) ||(schedule_download->timewindowstruct[0].windowend < now && (now < schedule_download->timewindowstruct[1].windowstart || schedule_download->timewindowstruct[1].windowend < now) )) {
+		error = FAULT_CPE_INTERNAL_ERROR;
+		snprintf(err_msg, sizeof(err_msg), "Invalid time window, the download window has already ended");
+		goto fault;
+	}
+
 	t = build_top_body_soap_response(cwmp_ctx.session->tree_out, "ScheduleDownload");
 
 	if (!t) {
@@ -2165,14 +2187,7 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	}
 
 	list_add_tail(&(schedule_download->list), &(list_schedule_download));
-	if (schedule_download_delay[0] != 0) {
-		count_download_queue++;
-	}
-	while (i > 0) {
-		i--;
-		schedule_download->timewindowstruct[i].windowstart = time(NULL) + schedule_download_delay[i * 2];
-		schedule_download->timewindowstruct[i].windowend = time(NULL) + schedule_download_delay[i * 2 + 1];
-	}
+	count_download_queue++;
 	schedule_download->handler_timer.cb = cwmp_start_schedule_download;
 	if ((cwmp_ctx.sched_download_id < 0) || (cwmp_ctx.sched_download_id >= MAX_INT_ID)) {
 		cwmp_ctx.sched_download_id = 0;
@@ -2185,11 +2200,6 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 		CWMP_LOG(INFO, "Schedule download will start in %us", schedule_download_delay[0]);
 	} else {
 		CWMP_LOG(INFO, "Schedule Download will start at the end of session");
-	}
-	time_t now = time(NULL);
-	if ((schedule_download->timewindowstruct[0].windowstart < now) ||(schedule_download->timewindowstruct[0].windowend < now && (now < schedule_download->timewindowstruct[1].windowstart || schedule_download->timewindowstruct[1].windowend < now) )) {
-		error = FAULT_CPE_INTERNAL_ERROR;
-		goto fault;
 	}
 	cwmp_set_end_session(END_SESSION_SCHEDULE_DOWNLOAD);
 	return 0;

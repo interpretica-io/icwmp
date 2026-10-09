@@ -1032,8 +1032,7 @@ int cwmp_scheduled_Download_remove_all()
 		schedule_download = list_entry(list_schedule_download.next, struct download, list);
 		list_del(&(schedule_download->list));
 		bkp_session_delete_element("schedule_download", schedule_download->id);
-		if (schedule_download->timewindowstruct[0].windowstart != 0)
-			count_download_queue--;
+		count_download_queue--;
 		cwmp_free_schedule_download_request(schedule_download);
 	}
 
@@ -1116,10 +1115,40 @@ void apply_downloads()
 	}
 }
 
+// Keep the TransferComplete in the backup session until it is sent to the ACS
+static void save_transfer_complete(struct transfer_complete *p)
+{
+	if (p->id <= 0) {
+		if ((cwmp_ctx.tc_id < 0) || (cwmp_ctx.tc_id >= MAX_INT_ID)) {
+			cwmp_ctx.tc_id = 0;
+		}
+		cwmp_ctx.tc_id++;
+		p->id = cwmp_ctx.tc_id;
+	}
+	bkp_session_delete_element_by_key("transfer_complete", "start_time", p->start_time);
+	bkp_session_insert_transfer_complete(p);
+	bkp_session_save();
+}
+
+static void free_transfer_complete(struct transfer_complete *p)
+{
+	if (p == NULL)
+		return;
+
+	bkp_session_delete_element_by_key("transfer_complete", "start_time", p->start_time);
+	bkp_session_save();
+	FREE(p->command_key);
+	FREE(p->start_time);
+	FREE(p->complete_time);
+	FREE(p->file_type);
+	FREE(p->fault_string);
+	free(p);
+}
+
 void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 {
 	struct download *sched_download;
-	struct transfer_complete *ptransfer_complete;
+	struct transfer_complete *ptransfer_complete = NULL;
 	sched_download = container_of(timeout, struct download, handler_timer);
 	bool outdate = false;
 	int delay;
@@ -1164,8 +1193,8 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 		CWMP_LOG(ERROR, "Schedule Download out of date");
 		ptransfer_complete = calloc(1, sizeof(struct transfer_complete));
 		if (ptransfer_complete == NULL) {
-			// error = FAULT_CPE_INTERNAL_ERROR;
-			return;
+			CWMP_LOG(ERROR, "%s: Failed to allocate memory", __FUNCTION__);
+			goto complete;
 		}
 
 		char cur_time[26] = {0};
@@ -1174,48 +1203,38 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 		ptransfer_complete->command_key = sched_download->command_key ? strdup(sched_download->command_key) : strdup("");
 		ptransfer_complete->start_time = CWMP_STRDUP(cur_time);
 		ptransfer_complete->complete_time = CWMP_STRDUP(cur_time);
-		ptransfer_complete->type = TYPE_DOWNLOAD;
+		ptransfer_complete->type = TYPE_SCHEDULE_DOWNLOAD;
 		ptransfer_complete->fault_code = FAULT_CPE_INTERNAL_ERROR;
-		if (ptransfer_complete->id <= 0) {
-			if ((cwmp_ctx.tc_id < 0) || (cwmp_ctx.tc_id >= MAX_INT_ID)) {
-				cwmp_ctx.tc_id = 0;
-			}
-			cwmp_ctx.tc_id++;
-			ptransfer_complete->id = cwmp_ctx.tc_id;
-		}
-		bkp_session_insert_transfer_complete(ptransfer_complete);
-		bkp_session_save();
-		//cwmp_root_cause_transfer_complete(ptransfer_complete);
-		bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
+		save_transfer_complete(ptransfer_complete);
 	}
 
-	return;
+	goto complete;
 
 retry:
 	if (sched_download->timewindowstruct[window_index].maxretries > 0) {
+		// Only the last attempt is reported in TransferComplete
+		free_transfer_complete(ptransfer_complete);
 		uloop_timeout_set(&sched_download->handler_timer, 10);
 		sched_download->timewindowstruct[window_index].maxretries--;
 		return;
-	} else {
-		if (ptransfer_complete->id <= 0) {
-			if ((cwmp_ctx.tc_id < 0) || (cwmp_ctx.tc_id >= MAX_INT_ID)) {
-				cwmp_ctx.tc_id = 0;
-			}
-			cwmp_ctx.tc_id++;
-			ptransfer_complete->id = cwmp_ctx.tc_id;
-		}
-		bkp_session_insert_transfer_complete(ptransfer_complete);
-		bkp_session_save();
-		//cwmp_root_cause_transfer_complete(ptransfer_complete);
-		bkp_session_delete_element_by_key("transfer_complete", "start_time", ptransfer_complete->start_time);
-		bkp_session_save();
 	}
+
+	if (ptransfer_complete)
+		save_transfer_complete(ptransfer_complete);
+
+complete:
 	list_del(&(sched_download->list));
-	if (sched_download->scheduled_time != 0)
-		count_download_queue--;
+	count_download_queue--;
 	cwmp_free_schedule_download_request(sched_download);
 
+	if (ptransfer_complete == NULL)
+		return;
+
 	struct session_timer_event *sched_download_inform_event = calloc(1, sizeof(struct session_timer_event));
+	if (sched_download_inform_event == NULL) {
+		free_transfer_complete(ptransfer_complete);
+		return;
+	}
 
 	sched_download_inform_event->extra_data = ptransfer_complete;
 	sched_download_inform_event->session_timer_evt.cb = cwmp_schedule_session_with_event;
