@@ -142,7 +142,7 @@ static void wait_for_time_sync(void)
 		return;
 	}
 
-	if (CWMP_STRNCMP(cwmp_ctx.conf.acs_url, "http://", 7) == 0) {
+	if (strncasecmp(cwmp_ctx.conf.acs_url, "http://", 7) == 0) {
 		CWMP_LOG(INFO, "ACS url is http, no TLS, skipping wait for time sync");
 		return;
 	}

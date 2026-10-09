@@ -128,6 +128,7 @@ static void http_set_security_options()
 static void http_set_connection_options()
 {
 	curl_easy_setopt(curl, CURLOPT_URL, cwmp_ctx.conf.acs_url);
+	http_set_protocols(curl);
 
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, HTTP_TIMEOUT);
 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, HTTP_TIMEOUT);

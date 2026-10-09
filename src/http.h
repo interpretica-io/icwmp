@@ -19,6 +19,16 @@
 
 #define HTTP_TIMEOUT 60L
 
+// CURLOPT_PROTOCOLS_STR needs libcurl 7.85, the bitmask option is deprecated from 7.85
+static inline void http_set_protocols(CURL *c)
+{
+#if LIBCURL_VERSION_NUM >= 0x075500
+	curl_easy_setopt(c, CURLOPT_PROTOCOLS_STR, "http,https");
+#else
+	curl_easy_setopt(c, CURLOPT_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS));
+#endif
+}
+
 void http_set_timeout(void);
 
 int icwmp_http_client_init();

@@ -312,6 +312,12 @@ static int set_management_server_url(char *refparam, struct dmctx *ctx, void *da
 		case VALUECHECK:
 			if (bbfdm_validate_string(ctx, value, -1, 256, NULL, NULL))
 				return FAULT_9007;
+
+			// Only http and https ACS URL with a host part
+			if (DM_STRLEN(value) != 0 &&
+			    !(strncasecmp(value, "http://", 7) == 0 && DM_STRLEN(value) > 7) &&
+			    !(strncasecmp(value, "https://", 8) == 0 && DM_STRLEN(value) > 8))
+				return FAULT_9007;
 			break;
 		case VALUESET:
 			dmuci_set_value("cwmp", "acs", "dhcp_discovery", "disable");

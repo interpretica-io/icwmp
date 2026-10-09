@@ -69,11 +69,12 @@ int icwmp_check_http_connection(void)
 		CURL *c = curl_easy_init();
 		if(c) {
 			CURLcode ret;
-			curl_easy_setopt(c, CURLOPT_FAILONERROR, true);
+			curl_easy_setopt(c, CURLOPT_FAILONERROR, 1L);
 			curl_easy_setopt(c, CURLOPT_URL, cwmp_ctx.conf.acs_url);
+			http_set_protocols(c);
 			curl_easy_setopt(c, CURLOPT_CONNECT_ONLY, 1L);
 			curl_easy_setopt(c, CURLOPT_IPRESOLVE, resolve);
-			curl_easy_setopt(c, CURLOPT_TIMEOUT, 2);
+			curl_easy_setopt(c, CURLOPT_TIMEOUT, 2L);
 
 			if (cwmp_ctx.net.use_curl_ifname && CWMP_STRLEN(cwmp_ctx.net.interface))
 				curl_easy_setopt(c, CURLOPT_INTERFACE, cwmp_ctx.net.interface);
