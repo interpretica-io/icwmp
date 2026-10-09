@@ -285,8 +285,6 @@ void bkp_session_insert_schedule_download(struct download *pschedule_download)
 		bkp_xml_sched_download.window_start2 = &pschedule_download->timewindowstruct[1].windowstart;
 		bkp_xml_sched_download.window_end1 = &pschedule_download->timewindowstruct[0].windowend;
 		bkp_xml_sched_download.window_end2 = &pschedule_download->timewindowstruct[1].windowend;
-		bkp_xml_sched_download.user_message1 = &pschedule_download->timewindowstruct[0].usermessage;
-		bkp_xml_sched_download.user_message2 = &pschedule_download->timewindowstruct[1].usermessage;
 		bkp_xml_sched_download.window_mode1 = &pschedule_download->timewindowstruct[0].windowmode;
 		bkp_xml_sched_download.window_mode2 = &pschedule_download->timewindowstruct[1].windowmode;
 		bkp_xml_sched_download.max_retries1 = &pschedule_download->timewindowstruct[0].maxretries;
@@ -539,8 +537,6 @@ static void load_schedule_download(mxml_node_t *tree)
 	bkp_xml_sched_download.window_end2 = &download_request->timewindowstruct[1].windowend;
 	bkp_xml_sched_download.window_mode1 = &download_request->timewindowstruct[0].windowmode;
 	bkp_xml_sched_download.window_mode2 = &download_request->timewindowstruct[1].windowmode;
-	bkp_xml_sched_download.user_message1 = &download_request->timewindowstruct[0].usermessage;
-	bkp_xml_sched_download.user_message2 = &download_request->timewindowstruct[1].usermessage;
 	bkp_xml_sched_download.max_retries1 = &download_request->timewindowstruct[0].maxretries;
 	bkp_xml_sched_download.max_retries2 = &download_request->timewindowstruct[1].maxretries;
 	bkp_xml_sched_download.id = &download_request->id;

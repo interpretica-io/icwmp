@@ -2113,12 +2113,10 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	list_for_each_entry_reverse(list_data, &time_window_intervals, list) {
 		if (i < 2) {
 			schedule_download->timewindowstruct[i].windowmode = list_data->windowmode;
-			schedule_download->timewindowstruct[i].usermessage = list_data->usermessage;
 			schedule_download->timewindowstruct[i].maxretries = list_data->max_retries;
 			schedule_download_delay[i * 2] = list_data->windowstart;
 			schedule_download_delay[i * 2 + 1] = list_data->windowend;
 			list_data->windowmode = NULL;
-			list_data->usermessage = NULL;
 		}
 		i++;
 	}

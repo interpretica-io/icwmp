@@ -1001,9 +1001,6 @@ int cwmp_free_schedule_download_request(struct download *schedule_download)
 		for (int i = 0; i <= 1; i++) {
 			if (schedule_download->timewindowstruct[i].windowmode != NULL)
 				free(schedule_download->timewindowstruct[i].windowmode);
-
-			if (schedule_download->timewindowstruct[i].usermessage != NULL)
-				free(schedule_download->timewindowstruct[i].usermessage);
 		}
 		free(schedule_download);
 	}

@@ -187,7 +187,6 @@ struct xml_data_struct {
 	char **operation;
 	bool *resolved;
 	char **window_mode;
-	char **user_message;
 	char **start_time;
 	char **complete_time;
 	char **access_list;
@@ -201,8 +200,6 @@ struct xml_data_struct {
 	char **product_class;
 	char **window_mode1;
 	char **window_mode2;
-	char **user_message1;
-	char **user_message2;
 	char **op;
 	char **old_software_version;
 	char **parameter;
@@ -258,7 +255,6 @@ struct xml_list_data {
 	char *param_value;
 	char *param_type;
 	char *windowmode;
-	char *usermessage;
 	char *access_list;
 	char *rpc_name;
 	char *fault_string;

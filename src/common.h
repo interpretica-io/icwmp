@@ -515,7 +515,6 @@ typedef struct timewindow {
 	time_t windowstart;
 	time_t windowend;
 	char *windowmode;
-	char *usermessage;
 	int maxretries;
 } timewindow;
 
