@@ -953,6 +953,9 @@ int cwmp_free_download_request(struct download *download)
 		if (download->password != NULL)
 			free(download->password);
 
+		if (download->target_file_name != NULL)
+			free(download->target_file_name);
+
 		free(download);
 	}
 	return CWMP_OK;
@@ -975,6 +978,9 @@ int cwmp_free_schedule_download_request(struct download *schedule_download)
 
 		if (schedule_download->password != NULL)
 			free(schedule_download->password);
+
+		if (schedule_download->target_file_name != NULL)
+			free(schedule_download->target_file_name);
 
 		for (int i = 0; i <= 1; i++) {
 			if (schedule_download->timewindowstruct[i].windowmode != NULL)
