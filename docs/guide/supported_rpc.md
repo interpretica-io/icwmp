@@ -62,6 +62,15 @@ The `Download` RPC accepts a `FileType` string that controls how the transferred
 > Note: With '3 Vendor Configuration File' currently an uci export file or opconf both can be pushed, icwmp auto-detect the file and handles it accordingly.
 > Opconf when installed with '3 Vendor Configuration File' filetype, installed in primary persistent area, so it's gets deleted with factory reset or with upgrade via 'X GENEXIS-EU UPGRADE-WITH-NOCONF'
 
+#### Named UCI import with `TargetFileName`
+
+For a uci export file pushed with '3 Vendor Configuration File', the `TargetFileName` argument of the `Download` or `ScheduleDownload` RPC selects the uci package to import into:
+
+- If `TargetFileName` names an existing package in `/etc/config/` (for example `network`), the file is imported into that package.
+- If `TargetFileName` is empty or does not match an existing package, the file is imported as-is and must declare its own `package <name>` lines.
+
+`TargetFileName` is kept in the backup session, so a delayed download resumed after a reboot imports into the same package.
+
 ### Extended file types (opconf)
 
 These file types are only available when icwmp is built with `ICWMP_ENABLE_OPCONF_SUPPORT`.

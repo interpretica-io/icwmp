@@ -259,6 +259,7 @@ void bkp_session_insert_download(struct download *pdownload)
 		bkp_xml_download.username = pdownload->username ? &pdownload->username : NULL;
 		bkp_xml_download.password = pdownload->password ? &pdownload->password : NULL;
 		bkp_xml_download.file_size = &pdownload->file_size;
+		bkp_xml_download.target_file_name = pdownload->target_file_name ? &pdownload->target_file_name : NULL;
 		bkp_xml_download.time = (int *)&pdownload->scheduled_time;
 		bkp_xml_download.id = &pdownload->id;
 		build_xml_node_data(BKP_DOWNLOAD_BUILD, bkp_tree, &bkp_xml_download);
@@ -278,6 +279,7 @@ void bkp_session_insert_schedule_download(struct download *pschedule_download)
 		bkp_xml_sched_download.username = pschedule_download->username ? &pschedule_download->username : NULL;
 		bkp_xml_sched_download.password = pschedule_download->password ? &pschedule_download->password : NULL;
 		bkp_xml_sched_download.file_size = &pschedule_download->file_size;
+		bkp_xml_sched_download.target_file_name = pschedule_download->target_file_name ? &pschedule_download->target_file_name : NULL;
 
 		bkp_xml_sched_download.window_start1 = &pschedule_download->timewindowstruct[0].windowstart;
 		bkp_xml_sched_download.window_start2 = &pschedule_download->timewindowstruct[1].windowstart;
@@ -486,6 +488,7 @@ static void load_download(mxml_node_t *tree)
 	bkp_xml_download.username = &download_request->username;
 	bkp_xml_download.password = &download_request->password;
 	bkp_xml_download.file_size = &download_request->file_size;
+	bkp_xml_download.target_file_name = &download_request->target_file_name;
 	bkp_xml_download.time = (int *)&download_request->scheduled_time;
 	bkp_xml_download.id = &download_request->id;
 	load_xml_node_data(BKP_DOWNLOAD, tree, &bkp_xml_download);
@@ -528,6 +531,7 @@ static void load_schedule_download(mxml_node_t *tree)
 	bkp_xml_sched_download.username = &download_request->username;
 	bkp_xml_sched_download.password = &download_request->password;
 	bkp_xml_sched_download.file_size = &download_request->file_size;
+	bkp_xml_sched_download.target_file_name = &download_request->target_file_name;
 
 	bkp_xml_sched_download.window_start1 = &download_request->timewindowstruct[0].windowstart;
 	bkp_xml_sched_download.window_start2 = &download_request->timewindowstruct[1].windowstart;

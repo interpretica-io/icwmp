@@ -707,14 +707,7 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 #ifdef ICWMP_ENABLE_OPCONF_SUPPORT
 		case DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE:
 #endif
-			if (download_file_name != NULL) {
-				char file_path[512];
-				snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
-				rename(ICWMP_DOWNLOAD_FILE, file_path);
-			} else {
-				rename(ICWMP_DOWNLOAD_FILE, VENDOR_CONFIG_FILE);
-			}
-
+			rename(ICWMP_DOWNLOAD_FILE, VENDOR_CONFIG_FILE);
 			error = FAULT_CPE_NO_FAULT;
 			break;
 		case DOWNLOAD_FILETYPE_TONE_FILE:
@@ -831,11 +824,7 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			int err = CWMP_OK;
 			bool is_opconf = false;
 
-			if (CWMP_STRLEN(download_file_name) != 0) {
-				snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
-			} else {
-				snprintf(file_path, sizeof(file_path), "%s", VENDOR_CONFIG_FILE);
-			}
+			snprintf(file_path, sizeof(file_path), "%s", VENDOR_CONFIG_FILE);
 
 			is_opconf = is_downloaded_file_opconf(file_path);
 			if (is_opconf == false) { // handle normal uci download
@@ -847,10 +836,11 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 					run_cmd(buffer, NULL, 0);
 				}
 
-				// If the downloaded filename is one of the uci name, use named import
-				snprintf(buffer, sizeof(buffer), "/etc/config/%s", download_file_name);
-				if (file_exists(buffer) == true) {
-					err = import_uci_package(download_file_name, file_path);
+				// If TargetFileName is one of the uci name, use named import
+				const char *target = pdownload->target_file_name;
+				snprintf(buffer, sizeof(buffer), "/etc/config/%s", target ? target : "");
+				if (CWMP_STRLEN(target) != 0 && target[0] != '.' && strchr(target, '/') == NULL && file_exists(buffer) == true) {
+					err = import_uci_package(target, file_path);
 				} else {
 					err = import_uci_package(NULL, file_path);
 				}
