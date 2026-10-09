@@ -85,6 +85,8 @@ uci set cwmp.acs.ssl_capath="/etc/ssl/certs"
 ubus call uci commit '{"config":"cwmp"}'
 ```
 
+3. The same settings are used for https file transfers (Download, ScheduleDownload and Upload). icwmp verifies the file server certificate and host name against the CA certificates in `ssl_capath`, or against the default CA store of the device when `ssl_capath` is not set. If the certificate cannot be verified, the transfer fails and TransferComplete reports fault 9010 for a download or 9011 for an upload. Setting `cwmp.acs.insecure_enable` to 1 skips the certificate validation for both the ACS and the file servers.
+
 Now, all required configuration are ready and you can start a cwmp connection using HTTPS.
 
 

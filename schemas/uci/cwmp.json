@@ -101,7 +101,7 @@
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "The path of ssl certificates for TR-069 sessions."
+          "description": "The path of ssl certificates, a directory or a CA bundle file, used to verify the ACS and the https file transfer servers."
         },
         {
           "name": "insecure_enable",

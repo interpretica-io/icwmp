@@ -232,7 +232,7 @@
                       <div class="td_row_even"></div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">The path of ssl certificates for TR-069 sessions.</div>
+                      <div class="td_row_even">The path of ssl certificates, a directory or a CA bundle file, used to verify the ACS and the https file transfer servers.</div>
                     </td>
                   </tr>
                   <tr>

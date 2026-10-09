@@ -106,8 +106,16 @@ int download_file(const char *file_path, const char *url, const char *username, 
 			snprintf(userpass, sizeof(userpass), "%s:%s", username, password);
 			curl_easy_setopt(curl, CURLOPT_USERPWD, userpass);
 		}
-		if (CWMP_STRNCMP(url, "https://", 8) == 0)
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+		if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_capath) != 0) {
+			curl_easy_setopt(curl, CURLOPT_CAPATH, cwmp_ctx.conf.acs_ssl_capath);
+		} else if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_cabundle) != 0) {
+			curl_easy_setopt(curl, CURLOPT_CAINFO, cwmp_ctx.conf.acs_ssl_cabundle);
+		}
+
+		if (cwmp_ctx.conf.insecure_enable) {
+			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, (long)false);
+			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+		}
 		curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);
 		curl_easy_setopt(curl, CURLOPT_HTTPAUTH, (long)(CURLAUTH_BASIC | CURLAUTH_DIGEST));
 		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 10000L);
