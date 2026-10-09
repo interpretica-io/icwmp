@@ -793,7 +793,7 @@ int apply_downloaded_file(struct download *pdownload, enum load_type ltype, stru
 				error = FAULT_CPE_NO_FAULT;
 			}
 
-			remove_file(file_path);
+			remove_file(WEB_CONTENT_FILE);
 			break;
 		case DOWNLOAD_FILETYPE_VENDOR_CONFIG:
 #ifdef ICWMP_ENABLE_OPCONF_SUPPORT
