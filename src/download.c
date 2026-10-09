@@ -623,7 +623,7 @@ static int cwmp_apply_multiple_firmware(enum download_filetypes filetype, bool a
 	return CWMP_OK;
 }
 
-int cwmp_launch_download(struct download *pdownload, char *download_file_name, enum load_type ltype, struct transfer_complete **ptransfer_complete)
+int cwmp_launch_download(struct download *pdownload, enum load_type ltype, struct transfer_complete **ptransfer_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
 	char download_startTime[26] = {0};
@@ -693,13 +693,7 @@ int cwmp_launch_download(struct download *pdownload, char *download_file_name, e
 			}
 			break;
 		case DOWNLOAD_FILETYPE_WEB_CONTENT:
-			if (download_file_name != NULL) {
-				char file_path[512];
-				snprintf(file_path, sizeof(file_path), "/tmp/%s", download_file_name);
-				rename(ICWMP_DOWNLOAD_FILE, file_path);
-			} else
-				rename(ICWMP_DOWNLOAD_FILE, WEB_CONTENT_FILE);
-
+			rename(ICWMP_DOWNLOAD_FILE, WEB_CONTENT_FILE);
 			error = FAULT_CPE_NO_FAULT;
 			goto end_download;
 			break;
@@ -748,19 +742,7 @@ end_download:
 	return error;
 }
 
-char *get_file_name_by_download_url(char *url)
-{
-	if (url == NULL) {
-		CWMP_LOG(ERROR, "download %s: url is null", __FUNCTION__);
-		return NULL;
-	}
-	char *slash = strrchr(url, '/');
-	if (slash == NULL)
-			return NULL;
-	return slash+1;
-}
-
-int apply_downloaded_file(struct download *pdownload, char *download_file_name, enum load_type ltype, struct transfer_complete *ptransfer_complete)
+int apply_downloaded_file(struct download *pdownload, enum load_type ltype, struct transfer_complete *ptransfer_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
 	char err_msg[256] = {0};
@@ -802,11 +784,7 @@ int apply_downloaded_file(struct download *pdownload, char *download_file_name, 
 			break;
 		case DOWNLOAD_FILETYPE_WEB_CONTENT:
 			// apply web content file
-			if (download_file_name != NULL) {
-				snprintf(file_path, sizeof(file_path), "file:///tmp/%s", download_file_name);
-			} else {
-				snprintf(file_path, sizeof(file_path), "file://%s", WEB_CONTENT_FILE);
-			}
+			snprintf(file_path, sizeof(file_path), "file://%s", WEB_CONTENT_FILE);
 
 			if (cwmp_apply_web_content(file_path) == false) {
 				error = FAULT_CPE_DOWNLOAD_FAIL_FILE_CORRUPTED;
@@ -1061,9 +1039,8 @@ void cwmp_start_download(struct uloop_timeout *timeout)
 	struct transfer_complete *ptransfer_complete;
 	pdownload = container_of(timeout, struct download, handler_timer);
 
-	char *download_file_name = get_file_name_by_download_url(pdownload->url);
 	CWMP_LOG(INFO, "Launch download file %s, filetype [%d]", pdownload->url, pdownload->filetype);
-	error = cwmp_launch_download(pdownload, download_file_name, TYPE_DOWNLOAD, &ptransfer_complete);
+	error = cwmp_launch_download(pdownload, TYPE_DOWNLOAD, &ptransfer_complete);
 	sleep(3);
 	if (error != FAULT_CPE_NO_FAULT) {
 		CWMP_LOG(ERROR, "Error while downloading the file: %s", pdownload->url);
@@ -1079,9 +1056,9 @@ void cwmp_start_download(struct uloop_timeout *timeout)
 		//cwmp_root_cause_transfer_complete(ptransfer_complete);
 		//bkp_session_delete_transfer_complete(ptransfer_complete);
 	} else {
-		error = apply_downloaded_file(pdownload, download_file_name, TYPE_DOWNLOAD, ptransfer_complete);
+		error = apply_downloaded_file(pdownload, TYPE_DOWNLOAD, ptransfer_complete);
 		if (error != FAULT_CPE_NO_FAULT) {
-			CWMP_LOG(ERROR, "Error while applying the downloaded file: %s", download_file_name);
+			CWMP_LOG(ERROR, "Error while applying the downloaded file: %s", pdownload->url);
 		}
 	}
 
@@ -1172,17 +1149,16 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 
 	if (!outdate) {
 		int error;
-		char *download_file_name = get_file_name_by_download_url(sched_download->url);
 		CWMP_LOG(INFO, "Launch download file %s", sched_download->url);
-		error = cwmp_launch_download(sched_download, download_file_name, TYPE_SCHEDULE_DOWNLOAD, &ptransfer_complete);
+		error = cwmp_launch_download(sched_download, TYPE_SCHEDULE_DOWNLOAD, &ptransfer_complete);
 		sleep(3);
 		if (error != FAULT_CPE_NO_FAULT) {
 			CWMP_LOG(ERROR, "Error while downloading the file: %s", sched_download->url);
 			goto retry;
 		} else {
-			error = apply_downloaded_file(sched_download, download_file_name, TYPE_SCHEDULE_DOWNLOAD, ptransfer_complete);
+			error = apply_downloaded_file(sched_download, TYPE_SCHEDULE_DOWNLOAD, ptransfer_complete);
 			if (error != FAULT_CPE_NO_FAULT) {
-				CWMP_LOG(ERROR, "[%s:%d]Error while applying the downloaded file: %s", __func__, __LINE__, download_file_name);
+				CWMP_LOG(ERROR, "[%s:%d]Error while applying the downloaded file: %s", __func__, __LINE__, sched_download->url);
 				goto retry;
 			}
 		}

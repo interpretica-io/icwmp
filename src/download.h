@@ -32,7 +32,7 @@ int cwmp_free_schedule_download_request(struct download *schedule_download);
 int cwmp_scheduledDownload_remove_all();
 int cwmp_scheduled_Download_remove_all();
 int cwmp_rpc_acs_destroy_data_transfer_complete(struct rpc *rpc);
-int cwmp_launch_download(struct download *pdownload, char *download_file_name, enum load_type ltype, struct transfer_complete **ptransfer_complete);
+int cwmp_launch_download(struct download *pdownload, enum load_type ltype, struct transfer_complete **ptransfer_complete);
 void cwmp_start_download(struct uloop_timeout *timeout);
 void apply_downloads();
 void apply_schedule_downloads();
