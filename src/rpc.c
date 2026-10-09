@@ -2044,6 +2044,7 @@ fault:
 	return 0;
 }
 
+// "4 Confirmation Needed" is not supported, no user confirmation mechanism on the CPE
 static bool is_valid_sched_window_mode(const char *mode)
 {
 	return CWMP_STRCMP(mode, "1 At Any Time") == 0 || CWMP_STRCMP(mode, "2 Immediately") == 0 ||
