@@ -499,6 +499,43 @@ error:
 	return -1;
 }
 
+/*
+ * Parse UseCWMPVersion ("1.<minor>") from InformResponse into amd_version (minor + 1).
+ * TR-069 3.7.1.1: a version not sent in SupportedCWMPVersions (1.0 .. 1.<supported - 1>)
+ * MUST abort the session initiation, so it is reported as error
+ */
+static int parse_use_cwmp_version(const char *value, int *amd_version)
+{
+	char *end = NULL;
+	long minor;
+
+	if (value == NULL || amd_version == NULL)
+		return -1;
+
+	if (value[0] != '1' || value[1] != '.' || value[2] < '0' || value[2] > '9') {
+		CWMP_LOG(ERROR, "Invalid UseCWMPVersion [%s] in InformResponse", value);
+		return -1;
+	}
+
+	minor = strtol(value + 2, &end, 10);
+	while (*end == ' ' || *end == '\t' || *end == '\r' || *end == '\n')
+		end++;
+
+	if (*end != '\0' || minor < 0) {
+		CWMP_LOG(ERROR, "Invalid UseCWMPVersion [%s] in InformResponse", value);
+		return -1;
+	}
+
+	if (minor >= cwmp_ctx.conf.supported_amd_version) {
+		CWMP_LOG(ERROR, "UseCWMPVersion [%s] was not in SupportedCWMPVersions (max 1.%d), abort the session", value,
+			cwmp_ctx.conf.supported_amd_version - 1);
+		return -1;
+	}
+
+	*amd_version = (int)minor + 1;
+	return 0;
+}
+
 int cwmp_rpc_acs_parse_response_inform(struct rpc *this __attribute__((unused)))
 {
 	mxml_node_t *tree, *b;
@@ -524,26 +561,18 @@ int cwmp_rpc_acs_parse_response_inform(struct rpc *this __attribute__((unused)))
 		b = mxmlWalkNext(b, tree, MXML_DESCEND_FIRST);
 		if (!b || mxmlGetType(b) != MXML_OPAQUE || !mxmlGetOpaque(b))
 			goto error;
-		c = (char *) mxmlGetOpaque(b);
-		if (c && *(c + 1) == '.') {
-			c += 2;
-			cwmp_ctx.conf.amd_version = (int)strtol(c, NULL, 10) + 1;
-			return 0;
-		}
-		goto error;
+		if (parse_use_cwmp_version(mxmlGetOpaque(b), &cwmp_ctx.conf.amd_version) != 0)
+			goto error;
+		return 0;
 	}
 	b = mxmlFindElement(tree, tree, "cwmp:UseCWMPVersion", NULL, NULL, MXML_DESCEND);
 	if (b && cwmp_ctx.conf.supported_amd_version >= 5) { //IF supported version !=5 acs response dosen't contain UseCWMPVersion
 		b = mxmlWalkNext(b, tree, MXML_DESCEND_FIRST);
 		if (!b || mxmlGetType(b) != MXML_OPAQUE || !mxmlGetOpaque(b))
 			goto error;
-		c = (char *) mxmlGetOpaque(b);
-		if (c && *(c + 1) == '.') {
-			c += 2;
-			cwmp_ctx.conf.amd_version = (int)strtol(c, NULL, 10) + 1;
-			return 0;
-		}
-		goto error;
+		if (parse_use_cwmp_version(mxmlGetOpaque(b), &cwmp_ctx.conf.amd_version) != 0)
+			goto error;
+		return 0;
 	}
 	for (i = 0; cwmp_urls[i] != NULL; i++) {
 		cwmp_urn = cwmp_urls[i];
