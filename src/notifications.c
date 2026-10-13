@@ -879,16 +879,30 @@ void send_active_value_change(void)
  * Light Weight Notifications
  */
 void add_lw_list_value_change(char *param_name, char *param_data, char *param_type) { add_dm_parameter_to_list(&list_lw_value_change, param_name, param_data, param_type, 0, false); }
-static void udplw_server_param(struct addrinfo **res)
+static int udplw_server_param(struct addrinfo **res)
 {
 	struct addrinfo hints = { 0 };
 	struct config *conf = &(cwmp_ctx.conf);
 	char port[32];
+	int ret;
+
+	*res = NULL;
+	if (CWMP_STRLEN(conf->lwn_hostname) == 0) {
+		CWMP_LOG(ERROR, "Lightweight notification hostname is not configured");
+		return -1;
+	}
 
 	hints.ai_family = AF_UNSPEC;
 	hints.ai_socktype = SOCK_DGRAM;
 	snprintf(port, sizeof(port), "%d", conf->lwn_port);
-	getaddrinfo(conf->lwn_hostname, port, &hints, res);
+	ret = getaddrinfo(conf->lwn_hostname, port, &hints, res);
+	if (ret != 0) {
+		CWMP_LOG(ERROR, "Failed to resolve lightweight notification host %s: %s", conf->lwn_hostname, gai_strerror(ret));
+		*res = NULL;
+		return -1;
+	}
+
+	return 0;
 }
 
 char *calculate_lwnotification_cnonce()
@@ -927,8 +941,11 @@ static void send_udp_message(struct addrinfo *servaddr, char *msg)
 void del_list_lw_notify(struct cwmp_dm_parameter *dm_parameter)
 {
 	list_del(&dm_parameter->list);
-	free(dm_parameter->name);
-	free(dm_parameter);
+	FREE(dm_parameter->name);
+	FREE(dm_parameter->value);
+	FREE(dm_parameter->type);
+	FREE(dm_parameter->access_list);
+	FREE(dm_parameter);
 }
 
 static void free_all_list_lw_notify()
@@ -942,23 +959,48 @@ static void free_all_list_lw_notify()
 
 void cwmp_lwnotification()
 {
-	char msg[1024], *msg_out = NULL;
-	char signature[41];
-	struct addrinfo *servaddr;
+	char *msg = NULL, *msg_out = NULL;
+	char signature[41] = {0};
+	struct addrinfo *servaddr = NULL;
 	struct config *conf;
 	conf = &(cwmp_ctx.conf);
 
-	udplw_server_param(&servaddr);
+	// TR-181: UDP lightweight notifications are only sent when enabled
+	if (!cwmp_ctx.conf.lwn_enable) {
+		free_all_list_lw_notify();
+		return;
+	}
+
+	if (udplw_server_param(&servaddr) != 0) {
+		free_all_list_lw_notify();
+		return;
+	}
+
 	xml_prepare_lwnotification_message(&msg_out);
 	if (msg_out == NULL) {
 		CWMP_LOG(ERROR, "%s: msg_out is null", __FUNCTION__);
+		free_all_list_lw_notify();
+		freeaddrinfo(servaddr);
 		return;
 	}
 	message_compute_signature(msg_out, signature, sizeof(signature));
-	snprintf(msg, sizeof(msg), "%s \n %s: %s \n %s: %s \n %s: %zu\n %s: %s\n\n%s", "POST /HTTPS/1.1", "HOST", conf->lwn_hostname, "Content-Type", "test/xml; charset=utf-8", "Content-Lenght", strlen(msg_out), "Signature", signature, msg_out);
 
-	send_udp_message(servaddr, msg);
+	// TR-069 M.2.3: HTTP 1.1 POST to "/" with only Host, Content-Type, Content-Length and Signature headers
+	if (asprintf(&msg, "POST / HTTP/1.1\r\n"
+			"Host: %s\r\n"
+			"Content-Type: text/xml; charset=utf-8\r\n"
+			"Content-Length: %zu\r\n"
+			"Signature: %s\r\n"
+			"\r\n"
+			"%s", conf->lwn_hostname, strlen(msg_out), signature, msg_out) == -1) {
+		CWMP_LOG(ERROR, "%s: failed to build the lightweight notification message", __FUNCTION__);
+		msg = NULL;
+	} else {
+		send_udp_message(servaddr, msg);
+	}
+
 	free_all_list_lw_notify();
-	//freeaddrinfo(servaddr); //To check
+	freeaddrinfo(servaddr);
+	FREE(msg);
 	FREE(msg_out);
 }

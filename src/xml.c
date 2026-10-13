@@ -1791,9 +1791,9 @@ void load_notification_xml_schema(mxml_node_t **tree)
 	}
 
 	mxmlElementSetAttr(notification, "xmlns", "urn:broadband-forum-org:cwmp:lwnotif-1-0");
-	mxmlElementSetAttr(notification, "xmlns:xs", xsd_url);
+	mxmlElementSetAttr(notification, "xmlns:xsd", xsd_url);
 	mxmlElementSetAttr(notification, "xmlns:xsi", xsi_url);
-	mxmlElementSetAttr(notification, "xsi:schemaLocation", "urn:broadband-forum-org:cwmp:lxnotif-1-0 http://www.broadband-forum.org/cwmp/cwmp-UDPLightweightNotification-1-0.xsd");
+	mxmlElementSetAttr(notification, "xsi:schemaLocation", "urn:broadband-forum-org:cwmp:lwnotif-1-0 https://cwmp-data-models.broadband-forum.org/cwmp-UDPLightweightNotification-1-0.xsd");
 
 	mxml_node_t *ts = mxmlNewElement(notification, "TS");
 	if (ts == NULL) {
