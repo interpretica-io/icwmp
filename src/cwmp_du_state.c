@@ -517,7 +517,7 @@ void change_du_state_execute(struct uloop_timeout *utimeout)
 
 	error = FAULT_CPE_NO_FAULT;
 	INIT_LIST_HEAD(&(pdu_state_change_complete->list_opresult));
-	pdu_state_change_complete->command_key = strdup(pchange_du_state->command_key);
+	pdu_state_change_complete->command_key = strdup(pchange_du_state->command_key ? pchange_du_state->command_key : "");
 	pdu_state_change_complete->timeout = pchange_du_state->timeout;
 
 	list_for_each_entry_safe (p, q, &pchange_du_state->list_operation, list) {

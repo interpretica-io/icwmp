@@ -66,7 +66,7 @@ int get_preinit_config()
 
 	get_uci_path_value(NULL, UCI_CPE_DEFAULT_WAN_IFACE, cwmp_ctx.conf.default_wan_iface, BUF_SIZE_32);
 	if (CWMP_STRLEN(cwmp_ctx.conf.default_wan_iface) == 0) {
-		CWMP_STRNCMP(cwmp_ctx.conf.default_wan_iface, "wan", sizeof(cwmp_ctx.conf.default_wan_iface));
+		snprintf(cwmp_ctx.conf.default_wan_iface, sizeof(cwmp_ctx.conf.default_wan_iface), "%s", "wan");
 	}
 
 	cwmp_ctx.conf.amd_version = DEFAULT_AMD_VERSION;

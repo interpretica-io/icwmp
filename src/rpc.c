@@ -1875,6 +1875,16 @@ int cwmp_handle_rpc_cpe_change_du_state(struct rpc *rpc)
 		goto fault;
 	}
 
+	// CommandKey is optional in the request, use empty string if not present
+	if (change_du_state->command_key == NULL) {
+		change_du_state->command_key = strdup("");
+		if (change_du_state->command_key == NULL) {
+			error = FAULT_CPE_INTERNAL_ERROR;
+			snprintf(err_msg, sizeof(err_msg), "Memory allocation failed for CommandKey");
+			goto fault;
+		}
+	}
+
 	error = xml_data_list_to_cdu_operations_list(&xml_list_operations, &change_du_state->list_operation);
 	cwmp_free_all_xml_data_list(&xml_list_operations);
 	if (error) {
