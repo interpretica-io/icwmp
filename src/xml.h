@@ -323,7 +323,7 @@ mxml_node_t * build_top_body_soap_response(mxml_node_t *node, const char *method
 mxml_node_t * build_top_body_soap_request(mxml_node_t *node, const char *method);
 void dm_parameter_list_to_xml_data_list(struct list_head *dm_parameter_list, struct list_head *xml_data_list);
 int xml_data_list_to_dm_parameter_list(struct list_head *xml_data_list, struct list_head *dm_parameter_list);
-void xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struct list_head *du_op_list);
+int xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struct list_head *du_op_list);
 void cdu_operations_result_list_to_xml_data_list(struct list_head *du_op_res_list, struct list_head *xml_data_list);
 void cdu_operations_list_to_xml_data_list(struct list_head *du_op_list, struct list_head *xml_data_list);
 void event_container_list_to_xml_data_list(struct list_head *event_container, struct list_head *xml_data_list);

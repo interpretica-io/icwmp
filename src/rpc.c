@@ -903,6 +903,8 @@ int cwmp_handle_rpc_cpe_get_parameter_values(struct rpc *rpc)
 	int fault_code = FAULT_CPE_INTERNAL_ERROR;
 	int counter = 0;
 	const char *err_msg = NULL;
+	char *xsi_type = NULL;
+	LIST_HEAD(gpv_xml_data_list);
 
 	if (cwmp_ctx.session->tree_out == NULL) {
 		err_msg = "Output xml tree does not exist";
@@ -914,8 +916,6 @@ int cwmp_handle_rpc_cpe_get_parameter_values(struct rpc *rpc)
 		err_msg = "Failed to populate the SOAP message for GPV response";
 		goto fault;
 	}
-
-	LIST_HEAD(gpv_xml_data_list);
 
 	struct xml_data_struct gpv_xml_attrs = {0};
 	gpv_xml_attrs.data_list = &gpv_xml_data_list;
@@ -932,7 +932,7 @@ int cwmp_handle_rpc_cpe_get_parameter_values(struct rpc *rpc)
 	gpv_xml_attrs.rpc_enum = SOAP_PARAM_STRUCT;
 	gpv_xml_attrs.counter = &counter;
 	gpv_xml_attrs.inc_counter = false;
-	char *xsi_type = strdup("soap_enc:Array");
+	xsi_type = strdup("soap_enc:Array");
 	if (!xsi_type) {
 		err_msg = "Failed to allocate memory to build GPV response";
 		goto fault;
@@ -954,6 +954,8 @@ int cwmp_handle_rpc_cpe_get_parameter_values(struct rpc *rpc)
 	return 0;
 
 fault:
+	cwmp_free_all_xml_data_list(&gpv_xml_data_list);
+	FREE(xsi_type);
 	if (cwmp_create_fault_message(rpc, fault_code, err_msg))
 		return -1;
 	return 0;
@@ -1066,6 +1068,7 @@ build_response:
 	if (!xsi_type) {
 		fault_code = FAULT_CPE_INTERNAL_ERROR;
 		err_msg = "Failed to allocate memory to build GPN response";
+		cwmp_free_all_xml_data_list(&prameters_xml_list);
 		goto fault;
 	}
 
@@ -1088,6 +1091,7 @@ build_response:
 	return 0;
 
 fault:
+	FREE(parameter_name);
 	cwmp_free_all_dm_parameter_list(&parameters_list);
 	if (cwmp_create_fault_message(rpc, fault_code, err_msg))
 		return -1;
@@ -1102,6 +1106,8 @@ int cwmp_handle_rpc_cpe_get_parameter_attributes(struct rpc *rpc)
 	mxml_node_t *n, *b;
 	int counter = 0, fault_code = FAULT_CPE_INTERNAL_ERROR;
 	const char *err_msg = NULL;
+	char *xsi_type = NULL;
+	LIST_HEAD(gpa_xml_data_list);
 
 	b = cwmp_ctx.session->body_in;
 
@@ -1110,9 +1116,6 @@ int cwmp_handle_rpc_cpe_get_parameter_attributes(struct rpc *rpc)
 		err_msg = "Failed to build SOAP message for GetParameterAttributes response";
 		goto fault;
 	}
-
-	LIST_HEAD(gpa_xml_data_list);
-
 
 	struct xml_data_struct gpa_xml_attrs = {0};
 	gpa_xml_attrs.data_list = &gpa_xml_data_list;
@@ -1130,7 +1133,7 @@ int cwmp_handle_rpc_cpe_get_parameter_attributes(struct rpc *rpc)
 	gpa_xml_attrs.counter = &counter;
 	gpa_xml_attrs.inc_counter = false;
 	char *soap_array_type = NULL;
-	char *xsi_type = strdup("soap_enc:Array");
+	xsi_type = strdup("soap_enc:Array");
 	if (!xsi_type) {
 		fault_code = FAULT_CPE_INTERNAL_ERROR;
 		err_msg = "Failed to allocate memory to build GetParameterAttributes response";
@@ -1152,6 +1155,8 @@ int cwmp_handle_rpc_cpe_get_parameter_attributes(struct rpc *rpc)
 	return 0;
 
 fault:
+	cwmp_free_all_xml_data_list(&gpa_xml_data_list);
+	FREE(xsi_type);
 	if (cwmp_create_fault_message(rpc, fault_code, err_msg))
 		return -1;
 	return 0;
@@ -1285,6 +1290,7 @@ int cwmp_handle_rpc_cpe_set_parameter_attributes(struct rpc *rpc)
 	int fault_code = FAULT_CPE_INTERNAL_ERROR, ret = 0;
 	char c[256];
 	const char *err_msg = NULL;
+	LIST_HEAD(prameters_xml_list);
 
 	if (snprintf(c, sizeof(c), "%s:%s", ns.cwmp, "SetParameterAttributes") == -1) {
 		err_msg = "Failed to write in buffer, string operation failure";
@@ -1298,7 +1304,6 @@ int cwmp_handle_rpc_cpe_set_parameter_attributes(struct rpc *rpc)
 		goto fault;
 	}
 
-	LIST_HEAD(prameters_xml_list);
 	struct xml_data_struct spa_xml_attrs = {0};
 	spa_xml_attrs.data_list = &prameters_xml_list;
 	struct xml_tag_validation spa_validation[] = {{"Name", VALIDATE_STR_SIZE, 0, 256}, {"NotificationChange", VALIDATE_BOOLEAN, 0, 0}, {"Notification", VALIDATE_INT_RANGE, 0, 6}};
@@ -1337,6 +1342,7 @@ int cwmp_handle_rpc_cpe_set_parameter_attributes(struct rpc *rpc)
 	return 0;
 
 fault:
+	cwmp_free_all_xml_data_list(&prameters_xml_list);
 	if (cwmp_create_fault_message(rpc, fault_code, err_msg))
 		ret = -1;
 
@@ -1526,6 +1532,12 @@ int cwmp_handle_rpc_cpe_get_rpc_methods(struct rpc *rpc)
 	for (i = 1; i < __RPC_CPE_MAX; i++) {
 		if (i != RPC_CPE_FAULT && CWMP_STRLEN(rpc_cpe_methods[i].name)) {
 			struct xml_list_data *xml_data = calloc(1, sizeof(struct xml_list_data));
+			if (xml_data == NULL) {
+				cwmp_free_all_xml_data_list(&rpcs_list);
+				fault_code = FAULT_CPE_INTERNAL_ERROR;
+				err_msg = "Failed to allocate memory to build GetRPC response";
+				goto fault;
+			}
 			xml_data->rpc_name = CWMP_STRDUP(rpc_cpe_methods[i].name);
 			list_add(&(xml_data->list), &rpcs_list);
 			counter++;
@@ -1540,6 +1552,7 @@ int cwmp_handle_rpc_cpe_get_rpc_methods(struct rpc *rpc)
 	if (!xsi_type) {
 		fault_code = FAULT_CPE_INTERNAL_ERROR;
 		err_msg = "Failed to allocate memory to build GetRPC response";
+		cwmp_free_all_xml_data_list(&rpcs_list);
 		goto fault;
 	}
 
@@ -1822,6 +1835,7 @@ int cwmp_handle_rpc_cpe_change_du_state(struct rpc *rpc)
 	int error = FAULT_CPE_NO_FAULT;
 	char c[256];
 	char err_msg[256] = {0};
+	LIST_HEAD(xml_list_operations);
 
 	if (snprintf(c, sizeof(c), "%s:%s", ns.cwmp, "ChangeDUState") == -1) {
 		error = FAULT_CPE_INTERNAL_ERROR;
@@ -1847,7 +1861,6 @@ int cwmp_handle_rpc_cpe_change_du_state(struct rpc *rpc)
 	INIT_LIST_HEAD(&(change_du_state->list));
 	change_du_state->timeout = time(NULL);
 
-	LIST_HEAD(xml_list_operations);
 	struct xml_data_struct cdu_xml_attrs = {0};
 	cdu_xml_attrs.command_key = &change_du_state->command_key;
 	cdu_xml_attrs.data_list = &xml_list_operations;
@@ -1862,7 +1875,12 @@ int cwmp_handle_rpc_cpe_change_du_state(struct rpc *rpc)
 		goto fault;
 	}
 
-	xml_data_list_to_cdu_operations_list(&xml_list_operations, &change_du_state->list_operation);
+	error = xml_data_list_to_cdu_operations_list(&xml_list_operations, &change_du_state->list_operation);
+	cwmp_free_all_xml_data_list(&xml_list_operations);
+	if (error) {
+		snprintf(err_msg, sizeof(err_msg), "Memory allocation failed for ChangeDUState operations");
+		goto fault;
+	}
 
 	t = build_top_body_soap_response(cwmp_ctx.session->tree_out, "ChangeDUState");
 
@@ -1886,6 +1904,7 @@ int cwmp_handle_rpc_cpe_change_du_state(struct rpc *rpc)
 	return 0;
 
 fault:
+	cwmp_free_all_xml_data_list(&xml_list_operations);
 	cwmp_free_change_du_state_request(change_du_state);
 	if (cwmp_create_fault_message(rpc, error, err_msg))
 		goto error;

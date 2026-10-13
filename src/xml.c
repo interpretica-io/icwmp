@@ -1108,12 +1108,14 @@ int xml_data_list_to_dm_parameter_list(struct list_head *xml_data_list, struct l
 	return FAULT_CPE_NO_FAULT;
 }
 
-void xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struct list_head *cdu_operations_list)
+int xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struct list_head *cdu_operations_list)
 {
 	struct xml_list_data *xml_data;
 	list_for_each_entry (xml_data, xml_data_list, list) {
 		struct operations *operation;
 		operation = calloc(1, sizeof(struct operations));
+		if (operation == NULL)
+			return FAULT_CPE_INTERNAL_ERROR;
 
 		INIT_LIST_HEAD(&operation->list);
 		list_add_tail(&operation->list, cdu_operations_list);
@@ -1125,6 +1127,8 @@ void xml_data_list_to_cdu_operations_list(struct list_head *xml_data_list, struc
 		operation->version = strdup(xml_data->version ? xml_data->version : "");
 		operation->type = xml_data->cdu_type;
 	}
+
+	return FAULT_CPE_NO_FAULT;
 }
 
 void cdu_operations_result_list_to_xml_data_list(struct list_head *du_op_res_list, struct list_head *xml_data_list)
