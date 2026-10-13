@@ -478,6 +478,13 @@ static void http_cr_new_client(int client, bool service_available)
 			}
 
 			size_t buf_len = strlen(buffer);
+			if (buf_len == 0) {
+				/* line starts with a NUL byte, not a valid HTTP request */
+				CWMP_LOG(INFO, "Invalid data in request");
+				read_done = true;
+				break;
+			}
+
 			read_bytes = read_bytes - buf_len;
 			fd_feed = fd_feed + 1;
 
@@ -590,9 +597,10 @@ http_end:
 			fputs("Connection: close\r\n", fp);
 			fputs("Content-Length: 0\r\n", fp);
 			fputs("\r\n", fp);
-			fclose(fp);
+			fclose(fp); // also closes client
+		} else {
+			close(client);
 		}
-		close(client);
 	} else if (auth_status) {
 		CWMP_LOG(INFO, "Receive Connection Request: success authentication");
 		if (fp) {
@@ -600,9 +608,10 @@ http_end:
 			fputs("Connection: close\r\n", fp);
 			fputs("Content-Length: 0\r\n", fp);
 			fputs("\r\n", fp);
-			fclose(fp);
+			fclose(fp); // also closes client
+		} else {
+			close(client);
 		}
-		close(client);
 		http_success_cr();
 	} else if (internal_error) {
 		CWMP_LOG(INFO, "Receive Connection Request: Return 500 Internal Error");
@@ -611,9 +620,10 @@ http_end:
 			fputs("Connection: close\r\n", fp);
 			fputs("Content-Length: 0\r\n", fp);
 			fputs("\r\n", fp);
-			fclose(fp);
+			fclose(fp); // also closes client
+		} else {
+			close(client);
 		}
-		close(client);
 	} else {
 		CWMP_LOG(INFO, "Receive Connection Request: Return 401 Unauthorized");
 		if (fp) {
@@ -622,9 +632,10 @@ http_end:
 			http_authentication_failure_resp(fp, "GET", cr_path, REALM, OPAQUE);
 			fputs("\r\n", fp);
 			fputs("\r\n", fp);
-			fclose(fp);
+			fclose(fp); // also closes client
+		} else {
+			close(client);
 		}
-		close(client);
 	}
 
 	FREE(username);
