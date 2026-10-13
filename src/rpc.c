@@ -2287,7 +2287,6 @@ int cwmp_handle_rpc_cpe_upload(struct rpc *rpc)
 	upload_xml_attrs.password = &upload->password;
 	upload_xml_attrs.delay_seconds = (long int*)&upload_delay;
 	upload_xml_attrs.file_type = &upload->file_type;
-	upload_xml_attrs.instance = &upload->f_instance;
 
 
 	struct xml_tag_validation upload_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"FileType", VALIDATE_STR_SIZE, 0, 64}, {"URL", VALIDATE_STR_SIZE, 0, 256}, {"Username", VALIDATE_STR_SIZE, 0, 256}, {"Password", VALIDATE_STR_SIZE, 0, 256}, {"DelaySeconds", VALIDATE_UNINT, 0, 0}};
@@ -2301,7 +2300,13 @@ int cwmp_handle_rpc_cpe_upload(struct rpc *rpc)
 		goto fault;
 	}
 
-	if (count_upload_queue >= MAX_UPLOAD_QUEUE) {
+	// Get upload filetype
+	upload->filetype = get_upload_filetype(upload->file_type, &upload->f_instance);
+	CWMP_LOG(DEBUG, "Filetype in upload [%s], enum[%d], instance[%d]", upload->file_type, upload->filetype, upload->f_instance);
+	if (upload->filetype == __MAX_UPLOAD_FILETYPE) {
+		error = FAULT_CPE_INVALID_ARGUMENTS;
+		snprintf(err_msg, sizeof(err_msg), "(%s) is an invalid file type in upload request", upload->file_type ? upload->file_type : "");
+	} else if (count_upload_queue >= MAX_UPLOAD_QUEUE) {
 		error = FAULT_CPE_RESOURCES_EXCEEDED;
 		snprintf(err_msg, sizeof(err_msg), "Maximum queue limit %d exceeded, current request number: %d", MAX_UPLOAD_QUEUE, count_upload_queue+1);
 	} else if (CWMP_STRLEN(upload->url) == 0) {

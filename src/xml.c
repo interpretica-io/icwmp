@@ -363,22 +363,10 @@ int load_upload_filetype(mxml_node_t *b, struct xml_data_struct *xml_attrs)
 	const char *node_opaque = mxmlGetOpaque(t);
 	if (node_opaque == NULL)
 		return FAULT_CPE_INVALID_ARGUMENTS;
-	char log_config[16]={0};
-	int ftype, instance = 0;
 
-	sscanf(node_opaque, "%1d Vendor %15s File %8d", &ftype, log_config, &instance);
-	if (strcmp(log_config, "Configuration") != 0 && strcmp(log_config, "Log") != 0)
-		return FAULT_CPE_INVALID_ARGUMENTS;
-	else if (strcmp(log_config, "Configuration") == 0 && ftype != 1 && ftype != 3)
-		return FAULT_CPE_INVALID_ARGUMENTS;
-	else if (strcmp(log_config, "Log") == 0 && ftype != 2 && ftype != 4)
-		return FAULT_CPE_INVALID_ARGUMENTS;
-	if ((ftype == 3 || ftype == 4) && (instance == 0))
-		return FAULT_CPE_INVALID_ARGUMENTS;
-	if (ftype !=1 && ftype != 2 && ftype != 3 && ftype != 4)
-		return FAULT_CPE_INVALID_ARGUMENTS;
+	// FileType is validated by the upload handler with get_upload_filetype
+	FREE(*xml_attrs->file_type);
 	*xml_attrs->file_type = strdup(node_opaque);
-	*xml_attrs->instance = instance;
 	return FAULT_CPE_NO_FAULT;
 }
 

@@ -23,4 +23,5 @@ int cwmp_scheduledUpload_remove_all();
 int cwmp_free_upload_request(struct upload *upload);
 void cwmp_start_upload(struct uloop_timeout *timeout);
 void apply_upload();
+enum upload_filetypes get_upload_filetype(const char *file_type, int *instance);
 #endif

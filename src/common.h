@@ -566,10 +566,19 @@ typedef struct operations {
 	char *executionenvref;
 } operations;
 
+enum upload_filetypes {
+	UPLOAD_FILETYPE_VENDOR_CONFIG = 1,
+	UPLOAD_FILETYPE_VENDOR_LOG = 2,
+	UPLOAD_FILETYPE_VENDOR_CONFIG_INSTANCE = 3,
+	UPLOAD_FILETYPE_VENDOR_LOG_INSTANCE = 4,
+	__MAX_UPLOAD_FILETYPE
+};
+
 typedef struct upload {
 	struct list_head list;
 	struct uloop_timeout handler_timer ;
 	time_t scheduled_time;
+	enum upload_filetypes filetype;
 	char *file_type;
 	char *command_key;
 	char *url;

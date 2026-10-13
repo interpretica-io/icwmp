@@ -11,6 +11,8 @@
 
 #include <curl/curl.h>
 #include <stdlib.h>
+#include <limits.h>
+#include <errno.h>
 #include <sys/stat.h>
 
 #include "upload.h"
@@ -227,6 +229,61 @@ int upload_file_in_subprocess(const char *file_path, const char *url, const char
 	return 500;
 }
 
+/*
+ * Map the Upload FileType to its enum, for types 3 and 4 also return the instance number:
+ * "1 Vendor Configuration File", "2 Vendor Log File",
+ * "3 Vendor Configuration File <i>", "4 Vendor Log File <i>"
+ */
+enum upload_filetypes get_upload_filetype(const char *file_type, int *instance)
+{
+	const char *ftypes[] = {
+		[UPLOAD_FILETYPE_VENDOR_CONFIG] = "1 Vendor Configuration File",
+		[UPLOAD_FILETYPE_VENDOR_LOG] = "2 Vendor Log File",
+		[UPLOAD_FILETYPE_VENDOR_CONFIG_INSTANCE] = "3 Vendor Configuration File ",
+		[UPLOAD_FILETYPE_VENDOR_LOG_INSTANCE] = "4 Vendor Log File ",
+	};
+	int i;
+
+	if (instance != NULL)
+		*instance = 0;
+
+	if (CWMP_STRLEN(file_type) == 0) {
+		CWMP_LOG(WARNING, "empty file_type, can't process");
+		return __MAX_UPLOAD_FILETYPE;
+	}
+
+	for (i = UPLOAD_FILETYPE_VENDOR_CONFIG; i < __MAX_UPLOAD_FILETYPE; i++) {
+		if (i == UPLOAD_FILETYPE_VENDOR_CONFIG || i == UPLOAD_FILETYPE_VENDOR_LOG) {
+			if (CWMP_STRCMP(ftypes[i], file_type) == 0)
+				return i;
+			continue;
+		}
+
+		size_t len = strlen(ftypes[i]);
+		if (strncmp(ftypes[i], file_type, len) != 0)
+			continue;
+
+		// Instance number must be a positive integer
+		const char *inst = file_type + len;
+		char *end = NULL;
+
+		if (*inst < '1' || *inst > '9')
+			return __MAX_UPLOAD_FILETYPE;
+
+		errno = 0;
+		long val = strtol(inst, &end, 10);
+		if (*end != '\0' || errno == ERANGE || val > INT_MAX)
+			return __MAX_UPLOAD_FILETYPE;
+
+		if (instance != NULL)
+			*instance = (int)val;
+
+		return i;
+	}
+
+	return __MAX_UPLOAD_FILETYPE;
+}
+
 int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptransfer_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
@@ -240,6 +297,14 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 
 	get_time(time(NULL), upload_startTime, sizeof(upload_startTime));
 
+	// TransferComplete only allows transfer fault codes, so report an invalid file type as upload failure
+	pupload->filetype = get_upload_filetype(pupload->file_type, &pupload->f_instance);
+	if (pupload->filetype == __MAX_UPLOAD_FILETYPE) {
+		error = FAULT_CPE_UPLOAD_FAILURE;
+		snprintf(err_msg, sizeof(err_msg), "File type [%s] is not a valid value", pupload->file_type ? pupload->file_type : "");
+		goto end_upload;
+	}
+
 	if (!folder_exists(ICWMP_TMP_PATH)) {
 		int status = mkdir(ICWMP_TMP_PATH, S_IRWXU);
 		if (status != 0) {
@@ -248,10 +313,10 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 		}
 	}
 
-	if (pupload->file_type[0] == '1') {
+	if (pupload->filetype == UPLOAD_FILETYPE_VENDOR_CONFIG) {
 		snprintf(file_path, sizeof(file_path), "%s/all_configs", ICWMP_TMP_PATH);
 		export_std_uci(file_path);
-	} else if (pupload->file_type[0] == '2') {
+	} else if (pupload->filetype == UPLOAD_FILETYPE_VENDOR_LOG) {
 		if (file_exists(VENDOR_LOG_SCRIPT)) {
 			char cmd[256] = {0};
 
@@ -276,7 +341,7 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 			error = FAULT_CPE_UPLOAD_FAILURE;
 			snprintf(err_msg, sizeof(err_msg), "Error in generating log file");
 		}
-	} else if (pupload->file_type[0] == '3') {
+	} else if (pupload->filetype == UPLOAD_FILETYPE_VENDOR_CONFIG_INSTANCE) {
 		lookup_vcf_name(pupload->f_instance, &name);
 		if (name && strlen(name) > 0) {
 			snprintf(file_path, sizeof(file_path), "%s/%s", ICWMP_TMP_PATH, name);
@@ -287,7 +352,7 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 			snprintf(err_msg, sizeof(err_msg), "No filename found");
 			goto end_upload;
 		}
-	} else { //file_type is 4
+	} else { // UPLOAD_FILETYPE_VENDOR_LOG_INSTANCE
 		char arch_path[135] = {0};
 
 		snprintf(file_path, sizeof(file_path), "%s/.cwmp_upload.tar", ICWMP_TMP_PATH);
@@ -314,7 +379,10 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 	int ret = upload_file_in_subprocess(file_path, pupload->url, pupload->username, pupload->password);
 	if (ret == 200 || ret == 201 || ret == 204)
 		error = FAULT_CPE_NO_FAULT;
-	else {
+	else if (ret == 401) {
+		error = FAULT_CPE_FILE_TRANSFER_AUTHENTICATION_FAILURE;
+		snprintf(err_msg, sizeof(err_msg), "File server authentication failed (err_code: %d)", ret);
+	} else {
 		error = FAULT_CPE_UPLOAD_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File upload failed (err_code: %d)", ret);
 	}

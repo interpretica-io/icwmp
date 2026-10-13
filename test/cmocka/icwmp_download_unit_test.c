@@ -129,8 +129,8 @@ static void cwmp_launch_download_unit_test(void **state)
 	error = cwmp_launch_download(pdownload, TYPE_DOWNLOAD, &ptransfer_complete);
 	transfer_complete_test = ptransfer_complete;
 
-	assert_int_equal(error, FAULT_CPE_DOWNLOAD_FAIL_CONTACT_SERVER);
-	assert_int_equal(ptransfer_complete->fault_code, FAULT_CPE_DOWNLOAD_FAIL_CONTACT_SERVER);
+	assert_int_equal(error, FAULT_CPE_DOWNLOAD_FAIL_ACCESS_FILE);
+	assert_int_equal(ptransfer_complete->fault_code, FAULT_CPE_DOWNLOAD_FAIL_ACCESS_FILE);
 	assert_string_equal(ptransfer_complete->command_key, "download_key");
 	assert_non_null(ptransfer_complete->start_time);
 	assert_non_null(ptransfer_complete->complete_time);
@@ -154,8 +154,8 @@ static void cwmp_launch_download_unit_test(void **state)
 	error = cwmp_launch_download(pdownload, TYPE_DOWNLOAD, &ptransfer_complete);
 	transfer_complete_test = ptransfer_complete;
 
-	assert_int_equal(error, FAULT_CPE_INVALID_ARGUMENTS);
-	assert_int_equal(ptransfer_complete->fault_code, FAULT_CPE_INVALID_ARGUMENTS);
+	assert_int_equal(error, FAULT_CPE_DOWNLOAD_FAILURE);
+	assert_int_equal(ptransfer_complete->fault_code, FAULT_CPE_DOWNLOAD_FAILURE);
 	assert_string_equal(ptransfer_complete->command_key, "download_key");
 	assert_non_null(ptransfer_complete->start_time);
 	assert_non_null(ptransfer_complete->complete_time);

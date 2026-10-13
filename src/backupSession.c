@@ -579,6 +579,7 @@ static void load_upload(mxml_node_t *tree)
 	bkp_xml_upload.time = (int *)&upload_request->scheduled_time;
 	bkp_xml_upload.id = &upload_request->id;
 	load_xml_node_data(BKP_UPLOAD, tree, &bkp_xml_upload);
+	upload_request->filetype = get_upload_filetype(upload_request->file_type, &upload_request->f_instance);
 
 	list_for_each (ilist, &(list_upload)) {
 		iupload_request = list_entry(ilist, struct upload, list);

@@ -691,21 +691,26 @@ int cwmp_launch_download(struct download *pdownload, enum load_type ltype, struc
 
 	int http_code = download_file_in_subprocess(ICWMP_DOWNLOAD_FILE, pdownload->url, pdownload->username, pdownload->password);
 	if (http_code == 404) {
-		error = FAULT_CPE_DOWNLOAD_FAIL_CONTACT_SERVER;
-		snprintf(err_msg, sizeof(err_msg), "Failed to contact the file server (err_code: %d)", http_code);
+		error = FAULT_CPE_DOWNLOAD_FAIL_ACCESS_FILE;
+		snprintf(err_msg, sizeof(err_msg), "File not found on the file server (err_code: %d)", http_code);
 	} else if (http_code == 401) {
-		error = FAULT_CPE_DOWNLOAD_FAIL_FILE_AUTHENTICATION;
+		error = FAULT_CPE_FILE_TRANSFER_AUTHENTICATION_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File server authentication failed (err_code: %d)", http_code);
 	} else if (http_code != 200) {
 		error = FAULT_CPE_DOWNLOAD_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File download failed (err_code: %d)", http_code);
 	}
 
-	if (error != FAULT_CPE_NO_FAULT)
+	if (error != FAULT_CPE_NO_FAULT) {
+		// Do not keep a partially downloaded file in tmpfs
+		remove_file(ICWMP_DOWNLOAD_FILE);
 		goto end_download;
+	}
 
+	// TransferComplete only allows transfer fault codes, so report an invalid file type as download failure
 	if (pdownload->file_type == NULL) {
-		error = FAULT_CPE_INVALID_ARGUMENTS;
+		remove_file(ICWMP_DOWNLOAD_FILE);
+		error = FAULT_CPE_DOWNLOAD_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "[%s:%d] File type [%d] is not a valid value", __func__, __LINE__, pdownload->filetype);
 		goto end_download;
 	}
@@ -761,7 +766,7 @@ int cwmp_launch_download(struct download *pdownload, enum load_type ltype, struc
 			break;
 		default:
 			remove_file(ICWMP_DOWNLOAD_FILE);
-			error = FAULT_CPE_INVALID_ARGUMENTS;
+			error = FAULT_CPE_DOWNLOAD_FAILURE;
 			snprintf(err_msg, sizeof(err_msg), "Invalid file type: (%s)", pdownload->file_type);
 	}
 
@@ -919,7 +924,7 @@ int apply_downloaded_file(struct download *pdownload, enum load_type ltype, stru
 			}
 			break;
 		default:
-			error = FAULT_CPE_INVALID_ARGUMENTS;
+			error = FAULT_CPE_DOWNLOAD_FAILURE;
 			snprintf(err_msg, sizeof(err_msg), "Invalid file type argument (%s)", pdownload->file_type);
 	}
 
