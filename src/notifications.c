@@ -743,6 +743,12 @@ int check_value_change(void)
 				if (notification == 2)
 					notif_ret |= NOTIF_ACTIVE;
 			} else {
+				// 4 and 6 combine passive notification (1) with lightweight notification (3 and 5)
+				if (notification == 4 || notification == 6) {
+					add_list_value_change(parameter, dm_value, dm_type);
+					notif_ret |= NOTIF_PASSIVE;
+				}
+
 				add_lw_list_value_change(parameter, dm_value, dm_type);
 				notif_ret |= NOTIF_LW_ACTIVE;
 			}
