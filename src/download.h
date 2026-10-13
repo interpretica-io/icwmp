@@ -10,6 +10,7 @@
  */
 #ifndef CWMP_DOWNLOAD_H
 #define CWMP_DOWNLOAD_H
+#include <curl/curl.h>
 #include "common.h"
 
 #define DOWNLOAD_PROTOCOL_HTTP "http://"
@@ -38,4 +39,6 @@ void apply_downloads();
 void apply_schedule_downloads();
 void cwmp_start_schedule_download(struct uloop_timeout *timeout);
 enum download_filetypes get_download_filetype(const char *file_type);
+void file_transfer_set_protocols(CURL *curl);
+long file_transfer_result_code(CURL *curl, const char *url, CURLcode res);
 #endif

@@ -41,15 +41,62 @@ int count_download_queue = 0;
 /*
  * Download File
  */
+// Restrict file transfers to the protocols accepted in Download, ScheduleDownload and Upload requests
+void file_transfer_set_protocols(CURL *curl)
+{
+#if LIBCURL_VERSION_NUM >= 0x075500
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS_STR, "http,https,ftp");
+#else
+	curl_easy_setopt(curl, CURLOPT_PROTOCOLS, (long)(CURLPROTO_HTTP | CURLPROTO_HTTPS | CURLPROTO_FTP));
+#endif
+	// Never use the server address from the FTP PASV response, always connect to the control connection host
+	curl_easy_setopt(curl, CURLOPT_FTP_SKIP_PASV_IP, 1L);
+}
+
+/*
+ * Status code of a finished file transfer, as used by the Download and Upload callers.
+ * For FTP the last FTP reply (e.g. 226) is mapped to the equivalent HTTP status, so that
+ * callers can handle HTTP and FTP transfers the same way.
+ * Returns 0 if the transfer itself failed, e.g. the connection was closed before the whole file was transferred.
+ */
+long file_transfer_result_code(CURL *curl, const char *url, CURLcode res)
+{
+	long code = 0;
+
+	if (CWMP_STRNCMP(url, DOWNLOAD_PROTOCOL_FTP, strlen(DOWNLOAD_PROTOCOL_FTP)) == 0) {
+		switch (res) {
+		case CURLE_OK:
+			return 200;
+		case CURLE_LOGIN_DENIED:
+			return 401;
+		case CURLE_REMOTE_FILE_NOT_FOUND:
+			return 404;
+		default:
+			return 0;
+		}
+	}
+
+	curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &code);
+
+	// HTTP errors keep their status code, any other transfer error fails the transfer
+	if (res != CURLE_OK && res != CURLE_HTTP_RETURNED_ERROR)
+		return 0;
+
+	return code;
+}
+
 int download_file(const char *file_path, const char *url, const char *username, const char *password, const char *interface)
 {
 	if (url == NULL) {
 		CWMP_LOG(ERROR, "download %s: no url specified", __FUNCTION__);
 		return -1;
 	}
-	int res_code = 0;
+	long res_code = 0;
 	CURL *curl = curl_easy_init();
 	if (curl) {
+		CURLcode res = CURLE_FAILED_INIT;
+		bool write_failed = false;
+
 		curl_easy_setopt(curl, CURLOPT_URL, url);
 		curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 1L);
 		curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -59,12 +106,12 @@ int download_file(const char *file_path, const char *url, const char *username, 
 			curl_easy_setopt(curl, CURLOPT_USERPWD, userpass);
 		}
 		if (CWMP_STRNCMP(url, "https://", 8) == 0)
-			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, false);
+			curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
 		curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);
 		curl_easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_ANY);
 		curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 10000L);
 		curl_easy_setopt(curl, CURLOPT_TCP_KEEPALIVE, 1L);
-		curl_easy_setopt(curl, CURLOPT_FTP_SKIP_PASV_IP, 1L);
+		file_transfer_set_protocols(curl);
 
 		// Use l3 interface name
 		if (interface && CWMP_STRLEN(interface))
@@ -76,21 +123,22 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		// cppcheck-suppress cert-MSC24-C
 		FILE *fp = fopen(file_path, "wb");
 		if (fp) {
-			CURLcode res;
-
 			curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
 			res = curl_easy_perform(curl);
 			if (res != CURLE_OK) {
 				CWMP_LOG(WARNING, "Curl failed [%s], file[%s]", curl_easy_strerror(res), url);
 			}
-			fclose(fp);
+			if (fclose(fp) != 0) {
+				CWMP_LOG(ERROR, "Failed to write the downloaded file [%s]", file_path);
+				write_failed = true;
+			}
 		}
-		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &res_code);
+		res_code = write_failed ? 0 : file_transfer_result_code(curl, url, res);
 
 		curl_easy_cleanup(curl);
 	}
 
-	return res_code;
+	return (int)res_code;
 }
 
 char *download_file_task_function(char *task)

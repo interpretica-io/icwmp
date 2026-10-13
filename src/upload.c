@@ -14,6 +14,7 @@
 #include <sys/stat.h>
 
 #include "upload.h"
+#include "download.h"
 #include "datamodel_interface.h"
 #include "log.h"
 #include "backupSession.h"
@@ -131,6 +132,7 @@ static long upload_file(const char *file_path, const char *url, const char *user
 		curl_easy_setopt(curl, CURLOPT_TIMEOUT, (long)CURL_TIMEOUT);
 		curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 50L);
 		curl_easy_setopt(curl, CURLOPT_UPLOAD, 1L);
+		file_transfer_set_protocols(curl);
 		curl_easy_setopt(curl, CURLOPT_HTTPAUTH, (long)CURLAUTH_ANY);
 		curl_easy_setopt(curl, CURLOPT_URL, url);
 		curl_easy_setopt(curl, CURLOPT_READDATA, fd_upload);
@@ -145,7 +147,8 @@ static long upload_file(const char *file_path, const char *url, const char *user
 			CWMP_LOG(ERROR, "## curl_easy_perform() failed: %s\n", curl_easy_strerror(res));
 		}
 
-		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &res_code);
+		res_code = file_transfer_result_code(curl, url, res);
+
 		curl_easy_cleanup(curl);
 	}
 	fclose(fd_upload);
