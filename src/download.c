@@ -639,6 +639,7 @@ static int cwmp_apply_multiple_firmware(enum download_filetypes filetype, bool a
 	if (e != 0 || CWMP_STRLEN(fault_code) != 0) {
 		CWMP_LOG(INFO, "fwbank upgrade ubus method failed: Ubus err code: %d, fault code: %s", e, fault_code ? fault_code : "");
 		FREE(fault_code);
+		blob_buf_free(&b);
 		return -2;
 	}
 
@@ -658,6 +659,11 @@ static int cwmp_apply_multiple_firmware(enum download_filetypes filetype, bool a
 	if (CWMP_STRLEN(config_scope)) {
 		set_uci_path_value(VARSTATE_CONFIG, "icwmp.cpe.ConfigScope", config_scope);
 	}
+#else
+	// Only recorded for the operator configuration handling
+	(void)keep_opconf;
+	(void)keep_userconf;
+	(void)config_scope;
 #endif
 	blob_buf_free(&b);
 	if (auto_activate == true) {
