@@ -150,6 +150,7 @@ typedef struct config {
 	bool periodic_enable;
 	bool periodic_notify_enable;
 	bool insecure_enable;
+	bool redirect_auth;
 	bool heart_beat_enable;
 	bool acs_getrpc;
 	bool auto_tc_enable;

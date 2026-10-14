@@ -254,7 +254,7 @@
                   </tr>
                   <tr>
                     <td class="td_row_even">
-                      <div class="td_row_even">http_disable_100continue</div>
+                      <div class="td_row_even">redirect_auth</div>
                     </td>
                     <td class="td_row_even">
                       <div class="td_row_even">boolean</div>
@@ -263,18 +263,18 @@
                       <div class="td_row_even">no</div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even"></div>
+                      <div class="td_row_even">0</div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">if set to **1**, disables the http 100 continue behaviour.</div>
+                      <div class="td_row_even">if set to **1**, the CPE sends the ACS credentials to any host the ACS session is redirected to, including plain http and https with insecure_enable. By default credentials follow a redirect to another host only for https with certificate validation.</div>
                     </td>
                   </tr>
                   <tr>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">dhcp_url</div>
+                      <div class="td_row_odd">http_disable_100continue</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">string</div>
+                      <div class="td_row_odd">boolean</div>
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">no</div>
@@ -283,12 +283,12 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">the **url** of ACS server received from the DHCP server via Option 43. This parameter is automatically updated by daemon, When **'dhcp_discovery'** option is enabled.</div>
+                      <div class="td_row_odd">if set to **1**, disables the http 100 continue behaviour.</div>
                     </td>
                   </tr>
                   <tr>
                     <td class="td_row_even">
-                      <div class="td_row_even">ip_version</div>
+                      <div class="td_row_even">dhcp_url</div>
                     </td>
                     <td class="td_row_even">
                       <div class="td_row_even">string</div>
@@ -300,24 +300,41 @@
                       <div class="td_row_even"></div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">IP version of ConnectionRequestURL</div>
+                      <div class="td_row_even">the **url** of ACS server received from the DHCP server via Option 43. This parameter is automatically updated by daemon, When **'dhcp_discovery'** option is enabled.</div>
                     </td>
                   </tr>
                   <tr>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">get_rpc_methods</div>
+                      <div class="td_row_odd">ip_version</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">boolean</div>
+                      <div class="td_row_odd">string</div>
                     </td>
                     <td class="td_row_odd">
                       <div class="td_row_odd">no</div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">1</div>
+                      <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Enable/Disable optional GetRPCMethods to ACS</div>
+                      <div class="td_row_odd">IP version of ConnectionRequestURL</div>
+                    </td>
+                  </tr>
+                  <tr>
+                    <td class="td_row_even">
+                      <div class="td_row_even">get_rpc_methods</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">boolean</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">no</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">1</div>
+                    </td>
+                    <td class="td_row_even">
+                      <div class="td_row_even">Enable/Disable optional GetRPCMethods to ACS</div>
                     </td>
                   </tr>
                 </tbody>

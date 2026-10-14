@@ -87,3 +87,25 @@ ubus call uci commit '{"config":"cwmp"}'
 
 Now, all required configuration are ready and you can start a cwmp connection using HTTPS.
 
+
+## ACS redirects and credentials
+
+The ACS can redirect a session to another URL with an HTTP 3xx response. icwmp follows up to 5 redirects. Whether the ACS username and password (`cwmp.acs.userid` and `cwmp.acs.passwd`) are sent to the new location depends on the ACS URL scheme and the `cwmp.acs.redirect_auth` option.
+
+| ACS URL | Redirect allowed to | Credentials sent to a different host |
+|---------|---------------------|--------------------------------------|
+| `https://` with certificate validation | https only | yes |
+| `https://` with `insecure_enable` set to 1 | https only | no |
+| `http://` | http or https | no |
+| any, with `redirect_auth` set to 1 | http or https | yes |
+
+A redirect to the same host always keeps the credentials. When credentials are not sent, the redirected host gets the request without them and authentication fails if it requires them.
+
+By default the credentials are only passed on when the CPE has verified the ACS certificate, so a redirect injected on a plain http or unverified https connection cannot collect them. An https session is never redirected to plain http.
+
+Set `redirect_auth` to 1 only if the ACS redirects to another host over http or without a trusted certificate and that host needs the same credentials:
+
+```bash
+uci set cwmp.acs.redirect_auth='1'
+ubus call uci commit '{"config":"cwmp"}'
+```

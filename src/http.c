@@ -145,8 +145,17 @@ static void http_set_connection_options()
 	curl_easy_setopt(curl, CURLOPT_TIMEOUT, HTTP_TIMEOUT);
 	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, HTTP_TIMEOUT);
 	curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
-	curl_easy_setopt(curl, CURLOPT_UNRESTRICTED_AUTH, 1L);
 	curl_easy_setopt(curl, CURLOPT_MAXREDIRS, 5L);
+
+	// Unless redirect_auth is set, send credentials to a redirected host only over verified https
+	// and never downgrade to http
+	if (cwmp_ctx.conf.redirect_auth) {
+		curl_easy_setopt(curl, CURLOPT_UNRESTRICTED_AUTH, 1L);
+	} else if (strncasecmp(cwmp_ctx.conf.acs_url, "https://", 8) == 0) {
+		http_set_redir_protocols_https(curl);
+		if (!cwmp_ctx.conf.insecure_enable)
+			curl_easy_setopt(curl, CURLOPT_UNRESTRICTED_AUTH, 1L);
+	}
 	curl_easy_setopt(curl, CURLOPT_POSTREDIR, (long)CURL_REDIR_POST_ALL);
 	curl_easy_setopt(curl, CURLOPT_NOBODY, 0L);
 	curl_easy_setopt(curl, CURLOPT_IPRESOLVE, cwmp_ctx.net.ip_resolve);

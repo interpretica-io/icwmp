@@ -29,6 +29,16 @@ static inline void http_set_protocols(CURL *c)
 #endif
 }
 
+// CURLOPT_REDIR_PROTOCOLS_STR needs libcurl 7.85, the bitmask option is deprecated from 7.85
+static inline void http_set_redir_protocols_https(CURL *c)
+{
+#if LIBCURL_VERSION_NUM >= 0x075500
+	curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#else
+	curl_easy_setopt(c, CURLOPT_REDIR_PROTOCOLS, (long)CURLPROTO_HTTPS);
+#endif
+}
+
 void http_set_timeout(void);
 void icwmp_curl_set_interface(CURL *c, const char *l3_device);
 

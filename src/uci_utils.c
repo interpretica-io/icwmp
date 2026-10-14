@@ -97,6 +97,7 @@ static void config_get_acs_elements(struct uci_section *s)
 		UCI_ACS_SSL_CAPATH,
 		UCI_ACS_HTTP_DISABLE_100CONTINUE,
 		UCI_ACS_INSECURE_ENABLE,
+		UCI_ACS_REDIRECT_AUTH,
 		UCI_ACS_DHCP_DISCOVERY,
 		UCI_ACS_URL,
 		UCI_ACS_DHCP_URL,
@@ -121,6 +122,7 @@ static void config_get_acs_elements(struct uci_section *s)
 		[UCI_ACS_SSL_CAPATH] = { .name = "ssl_capath", .type = UCI_TYPE_STRING },
 		[UCI_ACS_HTTP_DISABLE_100CONTINUE] = { .name = "http_disable_100continue", .type = UCI_TYPE_STRING },
 		[UCI_ACS_INSECURE_ENABLE] = { .name = "insecure_enable", .type = UCI_TYPE_STRING },
+		[UCI_ACS_REDIRECT_AUTH] = { .name = "redirect_auth", .type = UCI_TYPE_STRING },
 		[UCI_ACS_DHCP_DISCOVERY] = { .name = "dhcp_discovery", .type = UCI_TYPE_STRING },
 		[UCI_ACS_URL] = { .name = "url", .type = UCI_TYPE_STRING },
 		[UCI_ACS_DHCP_URL] = { .name = "dhcp_url", .type = UCI_TYPE_STRING },
@@ -150,6 +152,9 @@ static void config_get_acs_elements(struct uci_section *s)
 
 	cwmp_ctx.conf.insecure_enable = str_to_bool(get_value_from_uci_option(acs_tb[UCI_ACS_INSECURE_ENABLE]));
 	CWMP_LOG(DEBUG, "CWMP CONFIG - acs insecure enable: %d", cwmp_ctx.conf.insecure_enable);
+
+	cwmp_ctx.conf.redirect_auth = str_to_bool(get_value_from_uci_option(acs_tb[UCI_ACS_REDIRECT_AUTH]));
+	CWMP_LOG(DEBUG, "CWMP CONFIG - acs redirect auth: %d", cwmp_ctx.conf.redirect_auth);
 
 	cwmp_ctx.conf.dhcp_discovery = str_to_bool(get_value_from_uci_option(acs_tb[UCI_ACS_DHCP_DISCOVERY]));
 	CWMP_LOG(DEBUG, "CWMP CONFIG - acs dhcp discovery: %d", cwmp_ctx.conf.dhcp_discovery);

@@ -111,6 +111,13 @@
           "description": "if set to **1**, the CPE skips validation of the ACS certificates."
         },
         {
+          "name": "redirect_auth",
+          "type": "boolean",
+          "required": "no",
+          "default": "0",
+          "description": "if set to **1**, the CPE sends the ACS credentials to any host the ACS session is redirected to, including plain http and https with insecure_enable. By default credentials follow a redirect to another host only for https with certificate validation."
+        },
+        {
           "name": "http_disable_100continue",
           "type": "boolean",
           "required": "no",
