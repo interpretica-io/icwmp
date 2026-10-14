@@ -76,6 +76,7 @@ uci commit cwmp
 * [Provisioning via DHCP](./docs/guide/dhcp_provisioning.md)
 * [Dual stack IP (IPv4/IPv6)](./docs/guide/dual_stack_ip.md)
 * [HTTPS configuration](./docs/guide/https_config.md)
+* [ACS and file transfer authentication](./docs/guide/acs_authentication.md)
 * [Handling of SPV and service restart](./docs/guide/spv_restart.md)
 * [Manageable devices and Gateway Information (TR-069 Annex F)](./docs/guide/annex_f.md)
 * [UBUS methods](./docs/guide/ubus_method.md)

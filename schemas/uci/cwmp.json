@@ -108,7 +108,7 @@
           "type": "boolean",
           "required": "no",
           "default": "",
-          "description": "if set to **1**, the CPE skips validation of the ACS certificates."
+          "description": "if set to **1**, the CPE skips validation of the ACS certificates and allows basic authentication to the ACS over plain http."
         },
         {
           "name": "redirect_auth",

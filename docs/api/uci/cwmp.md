@@ -249,7 +249,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">if set to **1**, the CPE skips validation of the ACS certificates.</div>
+                      <div class="td_row_odd">if set to **1**, the CPE skips validation of the ACS certificates and allows basic authentication to the ACS over plain http.</div>
                     </td>
                   </tr>
                   <tr>

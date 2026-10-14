@@ -12,6 +12,7 @@
  */
 #include <arpa/inet.h>
 #include <string.h>
+#include <ctype.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
 
@@ -101,11 +102,109 @@ static size_t http_get_response(void *buffer, size_t size, size_t rxed, void *us
 	return size * rxed;
 }
 
+/*
+ * Authentication schemes offered in the WWW-Authenticate headers of the current response.
+ * Reset at the end of the headers of each response, since one transfer can contain
+ * several responses (100 Continue, 401, redirect)
+ */
+static struct {
+	bool basic;
+	bool digest;
+} acs_auth_challenge;
+
+static bool is_auth_separator(const char *value, size_t len, size_t pos)
+{
+	return pos >= len || value[pos] == ',' || isspace((unsigned char)value[pos]);
+}
+
+/*
+ * Find the schemes in one WWW-Authenticate header value, e.g. "Basic realm=x, Digest realm=y".
+ * Same detection as libcurl (Curl_http_input_auth), so that the result matches what libcurl
+ * will use: a scheme is matched at the start of the value or after a comma and white spaces
+ */
+static void http_parse_auth_challenge(const char *value, size_t len)
+{
+	size_t i = 0;
+
+	// value without leading and trailing white spaces (including the CRLF of the header line)
+	while (i < len && isspace((unsigned char)value[i]))
+		i++;
+
+	// like libcurl (Curl_copy_header_value), the value ends at the first CR, LF or NUL
+	for (size_t j = i; j < len; j++) {
+		if (value[j] == '\r' || value[j] == '\n' || value[j] == '\0') {
+			len = j;
+			break;
+		}
+	}
+
+	while (len > i && isspace((unsigned char)value[len - 1]))
+		len--;
+
+	while (i < len) {
+		if (len - i >= 6 && strncasecmp(value + i, "Digest", 6) == 0 && is_auth_separator(value, len, i + 6))
+			acs_auth_challenge.digest = true;
+		else if (len - i >= 5 && strncasecmp(value + i, "Basic", 5) == 0 && is_auth_separator(value, len, i + 5))
+			acs_auth_challenge.basic = true;
+
+		// there may be multiple schemes in one value, go to the next comma
+		while (i < len && value[i] != ',')
+			i++;
+		if (i < len)
+			i++;
+		while (i < len && isspace((unsigned char)value[i]))
+			i++;
+	}
+}
+
+/*
+ * TR-069 3.4.4: without TLS the ACS MUST use digest authentication. The CPE supports both
+ * basic and digest, but refuses to send the credentials with basic over plain http, so a
+ * 401 offering only basic for a non https URL aborts the transfer before libcurl answers it.
+ * With insecure_enable, basic over plain http is allowed with a warning
+ */
+static size_t http_header_callback(char *buffer, size_t size, size_t nitems, void *userdata __attribute__((unused)))
+{
+	size_t len = size * nitems;
+
+	if (len >= 17 && strncasecmp(buffer, "WWW-Authenticate:", 17) == 0) {
+		http_parse_auth_challenge(buffer + 17, len - 17);
+		return len;
+	}
+
+	// end of the headers of this response, libcurl ends them on any line starting with CR or LF
+	if (len >= 1 && (buffer[0] == '\r' || buffer[0] == '\n')) {
+		long status = 0;
+		bool basic_only = acs_auth_challenge.basic && !acs_auth_challenge.digest;
+
+		memset(&acs_auth_challenge, 0, sizeof(acs_auth_challenge));
+
+		curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+		if (status == 401 && basic_only) {
+			char *url = NULL;
+
+			curl_easy_getinfo(curl, CURLINFO_EFFECTIVE_URL, &url);
+			if (url == NULL || strncasecmp(url, "https://", 8) != 0) {
+				if (cwmp_ctx.conf.insecure_enable) {
+					CWMP_LOG(WARNING, "ACS requested basic authentication over plain http, credentials sent in clear text (insecure_enable)");
+				} else {
+					CWMP_LOG(ERROR, "ACS requested basic authentication over plain http, credentials not sent (TR-069 3.4.4)");
+					return 0;
+				}
+			}
+		}
+	}
+
+	return len;
+}
+
 static void http_set_security_options()
 {
 	curl_easy_setopt(curl, CURLOPT_USERNAME, cwmp_ctx.conf.acs_userid);
 	curl_easy_setopt(curl, CURLOPT_PASSWORD, cwmp_ctx.conf.acs_passwd);
 	curl_easy_setopt(curl, CURLOPT_HTTPAUTH, CURLAUTH_BASIC | CURLAUTH_DIGEST);
+	memset(&acs_auth_challenge, 0, sizeof(acs_auth_challenge));
+	curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, http_header_callback);
 
 	if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_capath) !=0 ) {
 		curl_easy_setopt(curl, CURLOPT_CAPATH, cwmp_ctx.conf.acs_ssl_capath);
