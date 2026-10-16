@@ -39,6 +39,7 @@ struct diagnostic_input {
 #define PACKET_CAPTURE_DIAG_CMD "Device.PacketCaptureDiagnostics()"
 #define SELF_TEST_DIAG_CMD "Device.SelfTestDiagnostics()"
 #define DIAGNOSTICS_STATE_SUFFIX "DiagnosticsState"
+#define PACKET_CAPTURE_PASSWORD_PARAMETER "Device.PacketCaptureDiagnostics.Password"
 
 struct diagnostic_input packet_capture[] = {
 	{ "Interface", "Device.PacketCaptureDiagnostics.Interface", NULL },
@@ -48,7 +49,7 @@ struct diagnostic_input packet_capture[] = {
 	{ "FileTarget", "Device.PacketCaptureDiagnostics.FileTarget", NULL },
 	{ "FilterExpression", "Device.PacketCaptureDiagnostics.FilterExpression", NULL },
 	{ "Username", "Device.PacketCaptureDiagnostics.Username", NULL },
-	{ "Password", "Device.PacketCaptureDiagnostics.Password", NULL },
+	{ "Password", PACKET_CAPTURE_PASSWORD_PARAMETER, NULL },
 };
 
 struct diagnostic_input iplayer_capacity[] = {
@@ -219,36 +220,47 @@ bool cwmp_is_diagnostics_state_parameter(const char *parameter_name)
 	return len > tail && CWMP_STRCMP(parameter_name + len - tail, DIAGNOSTICS_STATE_SUFFIX) == 0;
 }
 
+static bool cwmp_refresh_diagnostic_inputs(const char *parameter_name)
+{
+	LIST_HEAD(parameters_list);
+	struct cwmp_dm_parameter *param = NULL;
+	char object[512] = {0};
+	const char *object_end = strrchr(parameter_name, '.');
+
+	snprintf(object, sizeof(object), "%.*s",
+		 (int)(object_end - parameter_name + 1), parameter_name);
+
+	if (cwmp_get_parameter_values(object, &parameters_list) != NULL) {
+		CWMP_LOG(ERROR, "Could not read the inputs of %s", object);
+		cwmp_free_all_dm_parameter_list(&parameters_list);
+		return false;
+	}
+
+	list_for_each_entry (param, &parameters_list, list) {
+		if (strcmp(param->name, PACKET_CAPTURE_PASSWORD_PARAMETER) == 0)
+			continue;
+
+		set_diagnostic_parameter_structure_value(param->name, param->value);
+	}
+
+	cwmp_free_all_dm_parameter_list(&parameters_list);
+
+	return true;
+}
+
 /* Arms a diagnostic the way SetParameterValues does, for a request that arrives
  * outside a CWMP session. The inputs an ACS would have cached as it set them are
  * read back from the data model instead. */
 bool cwmp_request_diagnostic(const char *state_parameter)
 {
-	LIST_HEAD(parameters_list);
-	struct cwmp_dm_parameter *param = NULL;
-	char object[512] = {0};
-	size_t len = (size_t)CWMP_STRLEN(state_parameter);
-	size_t tail = strlen(DIAGNOSTICS_STATE_SUFFIX);
-
 	if (cwmp_is_diagnostics_state_parameter(state_parameter) == false)
 		return false;
 
 	if (get_diagnostic_flag(state_parameter) == 0)
 		return false;
 
-	/* drop the parameter, keeping the dot, so the whole object is fetched */
-	snprintf(object, sizeof(object), "%.*s", (int)(len - tail), state_parameter);
-
-	if (cwmp_get_parameter_values(object, &parameters_list) != NULL) {
-		CWMP_LOG(ERROR, "Could not read the inputs of %s", object);
+	if (cwmp_refresh_diagnostic_inputs(state_parameter) == false)
 		return false;
-	}
-
-	list_for_each_entry (param, &parameters_list, list) {
-		set_diagnostic_parameter_structure_value(param->name, param->value);
-	}
-
-	cwmp_free_all_dm_parameter_list(&parameters_list);
 
 	set_diagnostic_state_end_session_flag(state_parameter, "Requested");
 
@@ -319,6 +331,10 @@ static void diagnostics_complete_cb(struct ubus_request *req, int ret)
 static int cwmp_diagnostics_operate(const char *command, const char *command_key, struct diagnostic_input diagnostics[], int number_inputs)
 {
 	struct blob_buf b = {0};
+
+	if (number_inputs > 0 &&
+	    cwmp_refresh_diagnostic_inputs(diagnostics[0].parameter_name) == false)
+		return -1;
 
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
