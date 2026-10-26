@@ -185,49 +185,49 @@
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "manufacturer_oui",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "product_class",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "serial_number",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "software_version",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "model_name",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "description",
           "type": "string",
           "required": "no",
           "default": "",
-          "description": "Overwrite DeviceId parameter"
+          "description": "DeviceId parameter, used only if not available in device db"
         },
         {
           "name": "default_lan_interface",

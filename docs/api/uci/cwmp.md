@@ -436,7 +436,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Overwrite DeviceId parameter</div>
+                      <div class="td_row_odd">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -453,7 +453,7 @@
                       <div class="td_row_even"></div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">Overwrite DeviceId parameter</div>
+                      <div class="td_row_even">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -470,7 +470,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Overwrite DeviceId parameter</div>
+                      <div class="td_row_odd">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -487,7 +487,7 @@
                       <div class="td_row_even"></div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">Overwrite DeviceId parameter</div>
+                      <div class="td_row_even">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -504,7 +504,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Overwrite DeviceId parameter</div>
+                      <div class="td_row_odd">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -521,7 +521,7 @@
                       <div class="td_row_even"></div>
                     </td>
                     <td class="td_row_even">
-                      <div class="td_row_even">Overwrite DeviceId parameter</div>
+                      <div class="td_row_even">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>
@@ -538,7 +538,7 @@
                       <div class="td_row_odd"></div>
                     </td>
                     <td class="td_row_odd">
-                      <div class="td_row_odd">Overwrite DeviceId parameter</div>
+                      <div class="td_row_odd">DeviceId parameter, used only if not available in device db</div>
                     </td>
                   </tr>
                   <tr>

@@ -42,7 +42,7 @@ config lwn 'lwn'
 
 !!! note
     
-    `icwmpd` depends on bbf for all datamodel parameters, some `DeviceId` related parameters can be overwritten by writing them directly on `/etc/config/cwmp` file.
+    `icwmpd` depends on bbf for all datamodel parameters. `DeviceId` related parameters are read from the device db (`/etc/board-db`); the options below in `/etc/config/cwmp` are only used as a fallback when the db does not provide the value, for example when running without sysmngr or db support.
 
 ```bash
 uci set cwmp.cpe.manufacturer="ABC"
