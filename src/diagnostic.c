@@ -249,17 +249,13 @@ static bool cwmp_refresh_diagnostic_inputs(const char *parameter_name)
 }
 
 /* Arms a diagnostic the way SetParameterValues does, for a request that arrives
- * outside a CWMP session. The inputs an ACS would have cached as it set them are
- * read back from the data model instead. */
+ * outside a CWMP session. Its inputs are read from the data model at dispatch. */
 bool cwmp_request_diagnostic(const char *state_parameter)
 {
 	if (cwmp_is_diagnostics_state_parameter(state_parameter) == false)
 		return false;
 
 	if (get_diagnostic_flag(state_parameter) == 0)
-		return false;
-
-	if (cwmp_refresh_diagnostic_inputs(state_parameter) == false)
 		return false;
 
 	set_diagnostic_state_end_session_flag(state_parameter, "Requested");
@@ -334,7 +330,7 @@ static int cwmp_diagnostics_operate(const char *command, const char *command_key
 
 	if (number_inputs > 0 &&
 	    cwmp_refresh_diagnostic_inputs(diagnostics[0].parameter_name) == false)
-		return -1;
+		CWMP_LOG(WARNING, "Running %s with the cached inputs", command);
 
 	CWMP_MEMSET(&b, 0, sizeof(struct blob_buf));
 	blob_buf_init(&b, 0);
