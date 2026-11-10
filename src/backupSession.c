@@ -542,7 +542,14 @@ static void load_schedule_download(mxml_node_t *tree)
 	bkp_xml_sched_download.id = &download_request->id;
 	load_xml_node_data(BKP_SCHED_DOWNLOAD, tree, &bkp_xml_sched_download);
 
+	if (CWMP_STRLEN(download_request->url) == 0) {
+		CWMP_LOG(WARNING, "backup %s: ignoring a schedule download without URL", __FUNCTION__);
+		cwmp_free_schedule_download_request(download_request);
+		return;
+	}
+
 	download_request->filetype = get_download_filetype(download_request->file_type);
+	download_request->handler_timer.cb = cwmp_start_schedule_download;
 	list_for_each (ilist, &(list_schedule_download)) {
 		idownload_request = list_entry(ilist, struct download, list);
 		if (idownload_request->timewindowstruct[0].windowstart > download_request->timewindowstruct[0].windowstart) {
