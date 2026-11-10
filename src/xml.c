@@ -275,12 +275,12 @@ static char *convert_xml_node_to_string(mxml_node_t *node, mxml_save_cb_t cb)
 
 int get_xml_tags_array_total_size(int tag_ref)
 {
-	int i;
-	for (i = 0; i < 10; i++) {
+	size_t i;
+	for (i = 0; i < ARRAY_SIZE(xml_nodes_data[tag_ref].xml_tags); i++) {
 		if (xml_nodes_data[tag_ref].xml_tags[i].rec_ref == 0 && xml_nodes_data[tag_ref].xml_tags[i].tag_name == NULL && xml_nodes_data[tag_ref].xml_tags[i].tag_type == 0)
-			return i;
+			break;
 	}
-	return 0;
+	return i;
 }
 
 void add_xml_data_list(struct list_head *data_list, struct xml_list_data *xml_data)
