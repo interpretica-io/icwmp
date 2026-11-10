@@ -17,6 +17,7 @@
 
 #include "common.h"
 #include "backupSession.h"
+#include "download.h"
 #include "xml.h"
 #include "config.h"
 #include "event.h"
@@ -232,10 +233,89 @@ static void cwmp_backup_session_unit_test(void **state)
 	bkp_tree_clean();
 }
 
+static const char *get_bkp_child_text(mxml_node_t *parent, const char *name)
+{
+	mxml_node_t *n = mxmlFindElement(parent, parent, name, NULL, NULL, MXML_DESCEND);
+
+	assert_non_null(n);
+	return mxmlGetOpaque(mxmlGetFirstChild(n));
+}
+
+static void cwmp_backup_schedule_download_unit_test(void **state)
+{
+	FILE *pFile = NULL;
+	mxml_node_t *backup_tree = NULL, *schedule_tree = NULL;
+	struct download *schedule_download = NULL;
+	struct download *restored = NULL;
+	time_t now = time(NULL);
+
+	remove(CWMP_BKP_FILE);
+	assert_int_equal(cwmp_init_backup_session(NULL, ALL), 0);
+
+	/*
+	 * Insert ScheduleDownload with two time windows
+	 */
+	schedule_download = icwmp_calloc(1, sizeof(struct download));
+	schedule_download->command_key = icwmp_strdup("schedule_download_key");
+	schedule_download->file_type = icwmp_strdup("1 Firmware Upgrade Image");
+	schedule_download->url = icwmp_strdup("http://192.168.1.160:8080/openacs/acs");
+	schedule_download->file_size = 4096;
+	schedule_download->id = 1;
+	schedule_download->timewindowstruct[0].windowstart = now + 60;
+	schedule_download->timewindowstruct[0].windowend = now + 300;
+	schedule_download->timewindowstruct[0].windowmode = icwmp_strdup("1 At Any Time");
+	schedule_download->timewindowstruct[0].maxretries = 2;
+	schedule_download->timewindowstruct[1].windowstart = now + 400;
+	schedule_download->timewindowstruct[1].windowend = now + 600;
+	schedule_download->timewindowstruct[1].windowmode = icwmp_strdup("1 At Any Time");
+	schedule_download->timewindowstruct[1].maxretries = 3;
+	bkp_session_insert_schedule_download(schedule_download);
+	bkp_session_save();
+
+	pFile = fopen(CWMP_BKP_FILE, "r");
+	backup_tree = mxmlLoadFile(NULL, pFile, MXML_OPAQUE_CALLBACK);
+	fclose(pFile);
+	schedule_tree = mxmlFindElement(backup_tree, backup_tree, "schedule_download", NULL, NULL, MXML_DESCEND);
+	assert_non_null(schedule_tree);
+	assert_string_equal(get_bkp_child_text(schedule_tree, "url"), "http://192.168.1.160:8080/openacs/acs");
+	assert_string_equal(get_bkp_child_text(schedule_tree, "command_key"), "schedule_download_key");
+	assert_int_equal(atoi(get_bkp_child_text(schedule_tree, "windowstart1")), (int)(now + 60));
+	assert_int_equal(atoi(get_bkp_child_text(schedule_tree, "windowend2")), (int)(now + 600));
+	MXML_DELETE(backup_tree);
+
+	/*
+	 * Load it back as after a restart of the daemon
+	 */
+	bkp_tree_clean();
+	assert_int_equal(cwmp_init_backup_session(NULL, ALL), 0);
+	assert_false(list_empty(&list_schedule_download));
+	restored = list_entry(list_schedule_download.next, struct download, list);
+	assert_string_equal(restored->url, "http://192.168.1.160:8080/openacs/acs");
+	assert_string_equal(restored->command_key, "schedule_download_key");
+	assert_int_equal(restored->timewindowstruct[0].windowstart, now + 60);
+	assert_int_equal(restored->timewindowstruct[1].windowend, now + 600);
+	assert_ptr_equal(restored->handler_timer.cb, cwmp_start_schedule_download);
+	cwmp_scheduled_Download_remove_all();
+	cwmp_free_schedule_download_request(schedule_download);
+
+	/*
+	 * A record without URL, as written before the backup was fixed, is not loaded
+	 */
+	pFile = fopen(CWMP_BKP_FILE, "w");
+	fprintf(pFile, "<cwmp><schedule_download /></cwmp>");
+	fclose(pFile);
+	bkp_tree_clean();
+	assert_int_equal(cwmp_init_backup_session(NULL, ALL), 0);
+	assert_true(list_empty(&list_schedule_download));
+
+	bkp_tree_clean();
+}
+
 int icwmp_backup_session_test(void)
 {
 	const struct CMUnitTest tests[] = { //
 		    cmocka_unit_test(cwmp_backup_session_unit_test),
+		    cmocka_unit_test(cwmp_backup_schedule_download_unit_test),
 	};
 
 	return cmocka_run_group_tests(tests, bkp_session_unit_tests_init, bkp_session_unit_tests_clean);
