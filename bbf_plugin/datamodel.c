@@ -310,7 +310,7 @@ static int set_management_server_url(char *refparam, struct dmctx *ctx, void *da
 {
 	switch (action) {
 		case VALUECHECK:
-			if (bbfdm_validate_string(ctx, value, -1, 256, NULL, NULL))
+			if (bbfdm_validate_url(ctx, value, -1, 256, NULL, NULL))
 				return FAULT_9007;
 
 			// Only http and https ACS URL with a host part
@@ -689,7 +689,7 @@ static int set_lwn_host(char *refparam, struct dmctx *ctx, void *data, char *ins
 {
 	switch (action) {
 		case VALUECHECK:
-			if (bbfdm_validate_string(ctx, value, -1, 256, NULL, NULL))
+			if (bbfdm_validate_url(ctx, value, -1, 256, NULL, NULL))
 				return FAULT_9007;
 			return 0;
 		case VALUESET:
