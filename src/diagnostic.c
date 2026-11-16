@@ -38,6 +38,7 @@ struct diagnostic_input {
 #define WIFINEIBORING_DIAG_CMD "Device.WiFi.NeighboringWiFiDiagnostic()"
 #define PACKET_CAPTURE_DIAG_CMD "Device.PacketCaptureDiagnostics()"
 #define SELF_TEST_DIAG_CMD "Device.SelfTestDiagnostics()"
+#define ATM_F5_LOOPBACK_DIAG_CMD "Device.ATM.Diagnostics.F5Loopback()"
 #define DIAGNOSTICS_STATE_SUFFIX "DiagnosticsState"
 #define PACKET_CAPTURE_PASSWORD_PARAMETER "Device.PacketCaptureDiagnostics.Password"
 
@@ -160,6 +161,12 @@ struct diagnostic_input nslookup_diagnostics[] = {
 	{ "Timeout", "Device.DNS.Diagnostics.NSLookupDiagnostics.Timeout", NULL }
 };
 
+struct diagnostic_input atm_f5_loopback[] = {
+	{ "Interface", "Device.ATM.Diagnostics.F5Loopback.Interface", NULL },
+	{ "NumberOfRepetitions", "Device.ATM.Diagnostics.F5Loopback.NumberOfRepetitions", NULL },
+	{ "Timeout", "Device.ATM.Diagnostics.F5Loopback.Timeout", NULL }
+};
+
 static unsigned int get_diagnostic_flag(const char *parameter_name)
 {
 	if (CWMP_STRLEN(parameter_name) == 0)
@@ -207,6 +214,10 @@ static unsigned int get_diagnostic_flag(const char *parameter_name)
 
 	if (strcmp(parameter_name, "Device.SelfTestDiagnostics.DiagnosticsState") == 0) {
 		return END_SESSION_SELFTEST_DIAGNOSTIC;
+	}
+
+	if (strcmp(parameter_name, "Device.ATM.Diagnostics.F5Loopback.DiagnosticsState") == 0) {
+		return END_SESSION_ATM_F5_LOOPBACK_DIAGNOSTIC;
 	}
 
 	return 0;
@@ -310,7 +321,8 @@ bool set_diagnostic_parameter_structure_value(char *parameter_name, char *value)
 		   set_specific_diagnostic_object_parameter_structure_value(&udpecho_diagnostics, ARRAY_SIZE(udpecho_diagnostics), parameter_name, value) ||
 	       set_specific_diagnostic_object_parameter_structure_value(&serverselection_diagnostics, ARRAY_SIZE(serverselection_diagnostics), parameter_name, value) ||
 		   set_specific_diagnostic_object_parameter_structure_value(&iplayer_capacity, ARRAY_SIZE(iplayer_capacity), parameter_name, value) ||
-	       set_specific_diagnostic_object_parameter_structure_value(&packet_capture, ARRAY_SIZE(packet_capture), parameter_name, value);
+	       set_specific_diagnostic_object_parameter_structure_value(&packet_capture, ARRAY_SIZE(packet_capture), parameter_name, value) ||
+		   set_specific_diagnostic_object_parameter_structure_value(&atm_f5_loopback, ARRAY_SIZE(atm_f5_loopback), parameter_name, value);
 
 }
 
@@ -382,6 +394,15 @@ int cwmp_selftest_diagnostics(void)
 		return -1;
 
 	CWMP_LOG(INFO, "self test diagnostic is successfully executed");
+	return 0;
+}
+
+int cwmp_atm_f5_loopback_diagnostics(void)
+{
+	if (cwmp_diagnostics_operate(ATM_F5_LOOPBACK_DIAG_CMD, "cwmp_atm_f5_loopback_diag", atm_f5_loopback, ARRAY_SIZE(atm_f5_loopback)) == -1)
+		return -1;
+
+	CWMP_LOG(INFO, "ATM F5 loopback diagnostic is successfully executed");
 	return 0;
 }
 

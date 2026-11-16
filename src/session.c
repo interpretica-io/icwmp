@@ -760,6 +760,12 @@ void run_end_session_diagnostics(void)
 		cwmp_selftest_diagnostics();
 		cwmp_clear_end_session(END_SESSION_SELFTEST_DIAGNOSTIC);
 	}
+
+	if (end_session_flag & END_SESSION_ATM_F5_LOOPBACK_DIAGNOSTIC) {
+		CWMP_LOG(INFO, "Executing ATM F5 loopback diagnostic: end session request");
+		cwmp_atm_f5_loopback_diagnostics();
+		cwmp_clear_end_session(END_SESSION_ATM_F5_LOOPBACK_DIAGNOSTIC);
+	}
 }
 
 int run_session_end_func(void)
