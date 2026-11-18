@@ -206,21 +206,29 @@ static void http_set_security_options()
 	memset(&acs_auth_challenge, 0, sizeof(acs_auth_challenge));
 	curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, http_header_callback);
 
+	icwmp_curl_set_tls(curl);
+}
+
+void icwmp_curl_set_tls(CURL *c)
+{
+	if (c == NULL)
+		return;
+
 	if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_capath) !=0 ) {
-		curl_easy_setopt(curl, CURLOPT_CAPATH, cwmp_ctx.conf.acs_ssl_capath);
+		curl_easy_setopt(c, CURLOPT_CAPATH, cwmp_ctx.conf.acs_ssl_capath);
 	} else if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_cabundle) != 0) {
-		curl_easy_setopt(curl, CURLOPT_CAINFO, cwmp_ctx.conf.acs_ssl_cabundle);
+		curl_easy_setopt(c, CURLOPT_CAINFO, cwmp_ctx.conf.acs_ssl_cabundle);
 	}
 
 	if (cwmp_ctx.conf.insecure_enable) {
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, (long)false);
-		curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
+		curl_easy_setopt(c, CURLOPT_SSL_VERIFYPEER, (long)false);
+		curl_easy_setopt(c, CURLOPT_SSL_VERIFYHOST, 0L);
 	}
 
 	if (CWMP_STRLEN(cwmp_ctx.conf.cpe_client_cert) != 0 && file_exists(cwmp_ctx.conf.cpe_client_cert) &&
 	    CWMP_STRLEN(cwmp_ctx.conf.cpe_client_key) != 0 && file_exists(cwmp_ctx.conf.cpe_client_key)) {
-		curl_easy_setopt(curl, CURLOPT_SSLCERT, cwmp_ctx.conf.cpe_client_cert);
-		curl_easy_setopt(curl, CURLOPT_SSLKEY, cwmp_ctx.conf.cpe_client_key);
+		curl_easy_setopt(c, CURLOPT_SSLCERT, cwmp_ctx.conf.cpe_client_cert);
+		curl_easy_setopt(c, CURLOPT_SSLKEY, cwmp_ctx.conf.cpe_client_key);
 	}
 }
 

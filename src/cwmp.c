@@ -223,14 +223,17 @@ static int cwmp_init(void)
 
 	CWMP_LOG(DEBUG, "Loading icwmpd configuration");
 	get_preinit_config();
+
+	get_global_config();
+	wait_for_time_sync();
+
+	/* wait until the ACS server is reachable and if needed do rediscovery */
 	cwmp_config_load();
 	CWMP_LOG(DEBUG, "Successfully load icwmpd configuration");
 
 	/* It will schedule a session soon so no extra session should be
 	   scheduled for acs_changed */
 	cwmp_ctx.acs_changed = false;
-
-	wait_for_time_sync();
 
 	cwmp_ctx.prev_periodic_enable = cwmp_ctx.conf.periodic_enable;
 	cwmp_ctx.prev_periodic_interval = cwmp_ctx.conf.period;

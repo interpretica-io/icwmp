@@ -40,6 +40,7 @@ static inline void http_set_redir_protocols_https(CURL *c)
 }
 
 void http_set_timeout(void);
+void icwmp_curl_set_tls(CURL *c);
 void icwmp_curl_set_interface(CURL *c, const char *l3_device);
 
 int icwmp_http_client_init();

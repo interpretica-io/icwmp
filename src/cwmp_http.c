@@ -57,12 +57,41 @@ static void set_http_ip_resolve(long ip_resolve)
 	set_uci_path_value(VARSTATE_CONFIG, "icwmp.acs.ip_version", (ip_resolve == CURL_IPRESOLVE_V6) ? "6" : "4");
 }
 
+static int check_ipv4_http_connection(void)
+{
+	CURLcode ret;
+	int error = CWMP_OK;
+	CURL *c = NULL;
+
+	set_http_ip_resolve(CURL_IPRESOLVE_V4);
+
+	c = curl_easy_init();
+	if (c == NULL)
+		return CWMP_OK;
+
+	curl_easy_setopt(c, CURLOPT_URL, cwmp_ctx.conf.acs_url);
+	http_set_protocols(c);
+	curl_easy_setopt(c, CURLOPT_CONNECT_ONLY, 1L);
+	curl_easy_setopt(c, CURLOPT_IPRESOLVE, CURL_IPRESOLVE_V4);
+	curl_easy_setopt(c, CURLOPT_TIMEOUT, 2L);
+
+	icwmp_curl_set_tls(c);
+	icwmp_curl_set_interface(c, cwmp_ctx.net.l3_device);
+
+	ret = curl_easy_perform(c);
+	if (ret != CURLE_OK) {
+		CWMP_LOG(INFO, "ACS %s not reachable over IPv4: %s", cwmp_ctx.conf.acs_url, curl_easy_strerror(ret));
+		error = -1;
+	}
+
+	curl_easy_cleanup(c);
+	return error;
+}
+
 int icwmp_check_http_connection(void)
 {
-	if (!cwmp_ctx.net.ipv6_status) {
-		set_http_ip_resolve(CURL_IPRESOLVE_V4);
-		return CWMP_OK;
-	}
+	if (!cwmp_ctx.net.ipv6_status)
+		return check_ipv4_http_connection();
 
 	long resolve = CURL_IPRESOLVE_V6;
 	while(1) {
@@ -76,6 +105,7 @@ int icwmp_check_http_connection(void)
 			curl_easy_setopt(c, CURLOPT_IPRESOLVE, resolve);
 			curl_easy_setopt(c, CURLOPT_TIMEOUT, 2L);
 
+			icwmp_curl_set_tls(c);
 			icwmp_curl_set_interface(c, cwmp_ctx.net.l3_device);
 
 			ret = curl_easy_perform(c);
