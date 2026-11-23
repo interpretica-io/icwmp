@@ -342,7 +342,8 @@ void bkp_session_insert_autonomous_du_state_change(auto_du_state_change_compl *d
 		bkp_xml_auto_cdu.complete_time = data->complete_time ? &data->complete_time : NULL;
 		bkp_xml_auto_cdu.fault_code = &data->fault_code;
 		bkp_xml_auto_cdu.fault_string = data->fault_string ? &data->fault_string : NULL;
-		bkp_xml_auto_cdu.operation = data->operation ? &data->operation : NULL;
+		// The "operation" tag is stored in the 'op' field
+		bkp_xml_auto_cdu.op = data->operation ? &data->operation : NULL;
 		bkp_xml_auto_cdu.id = &data->id;
 		build_xml_node_data(BKP_AUTO_CDU_BUILD, bkp_tree, &bkp_xml_auto_cdu);
 	}
@@ -662,6 +663,10 @@ static void load_autonomous_du_state_change_complete(mxml_node_t *tree)
 	auto_du_state_change_compl *p;
 
 	p = calloc(1, sizeof(auto_du_state_change_compl));
+	if (p == NULL) {
+		CWMP_LOG(ERROR, "backup %s: auto_du_state_change_compl is null", __FUNCTION__);
+		return;
+	}
 
 	struct xml_data_struct bkp_xml_auto_change_complete = {0};
 	bkp_xml_auto_change_complete.uuid = &p->uuid;
@@ -672,7 +677,8 @@ static void load_autonomous_du_state_change_complete(mxml_node_t *tree)
 	bkp_xml_auto_change_complete.complete_time = &p->complete_time;
 	bkp_xml_auto_change_complete.fault_code = &p->fault_code;
 	bkp_xml_auto_change_complete.fault_string = &p->fault_string;
-	bkp_xml_auto_change_complete.operation = &p->operation;
+	// The "operation" tag is stored in the 'op' field
+	bkp_xml_auto_change_complete.op = &p->operation;
 	bkp_xml_auto_change_complete.id = &p->id;
 	load_xml_node_data(BKP_AUTO_CDU, tree, &bkp_xml_auto_change_complete);
 

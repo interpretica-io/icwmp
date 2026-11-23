@@ -509,6 +509,9 @@ int load_cdu_complete_backup_operation(mxml_node_t *b, struct xml_data_struct *x
 
 	list_add_tail(&(elem->list), &(xml_attrs->cdu_complete->list_opresult));
 
+	// The backup holds the CWMP fault code (e.g. 9002), elem->fault is an index in FAULT_CPE_ARRAY
+	int fault_code = 0;
+
 	struct xml_data_struct opresult_bkp = {0};
 	opresult_bkp.uuid = &elem->uuid;
 	opresult_bkp.version = &elem->version;
@@ -517,10 +520,13 @@ int load_cdu_complete_backup_operation(mxml_node_t *b, struct xml_data_struct *x
 	opresult_bkp.resolved = &elem->resolved;
 	opresult_bkp.start_time = &elem->start_time;
 	opresult_bkp.complete_time = &elem->complete_time;
-	opresult_bkp.fault_code = &elem->fault;
+	opresult_bkp.fault_code = &fault_code;
+	opresult_bkp.fault_string = &elem->fault_msg;
 	opresult_bkp.exec_unit_ref = &elem->execution_unit_ref;
 
 	int fault = load_xml_node_data(BKP_CDU_COMPLETE_OPRES, b, &opresult_bkp);
+
+	elem->fault = fault_code ? cwmp_get_fault_code(fault_code) : FAULT_CPE_NO_FAULT;
 	return fault;
 }
 
@@ -972,6 +978,12 @@ int load_single_xml_node_data(int node_ref, mxml_node_t *node, struct xml_data_s
 			if ((xml_type != XML_FUNC) && (xml_type != XML_REC))
 				ptr = (void **)((char *)xml_attrs + idx * sizeof(char *));
 
+			// Skip a tag the caller did not bind a field for, storing it would write through NULL
+			if (ptr == NULL || *ptr == NULL) {
+				b = mxmlWalkNext(b, node, MXML_DESCEND);
+				continue;
+			}
+
 			char **str;
 			int *intgr;
 			bool *bol;
@@ -988,6 +1000,9 @@ int load_single_xml_node_data(int node_ref, mxml_node_t *node, struct xml_data_s
 					int ids = get_xml_tag_index("xsi:type");
 					void **p = (void **)((char *)xml_attrs + ids * sizeof(char *));
 					str = (char **)(*p);
+
+					if (str == NULL)
+						break;
 
 					if (CWMP_STRNCMP(xsi_type, "xsd:", 4) == 0) {
 						*str = strdup(xsi_type + 4);
@@ -1260,6 +1275,9 @@ int build_single_xml_node_data(int node_ref, mxml_node_t *node, struct xml_data_
 			n = mxmlNewElement(node, node_name);
 			if (!n)
 				return FAULT_CPE_INTERNAL_ERROR;
+		} else {
+			// An unnamed entry builds into the parent, not into the previous tag's value
+			n = node;
 		}
 
 		if ((xml_nodes_data[node_ref].xml_tags[i].rec_ref >= ATTR_PARAM_STRUCT) && (xml_nodes_data[node_ref].xml_tags[i].rec_ref < XML_SWITCH)) {
