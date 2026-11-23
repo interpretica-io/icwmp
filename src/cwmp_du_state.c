@@ -456,7 +456,8 @@ int change_du_state_fault(struct change_du_state *pchange_du_state, struct du_st
 		char start_time[26] = {0};
 		get_time(time(NULL), start_time, sizeof(start_time));
 
-		res->version = strdup(p->version);
+		// Install operations carry no Version
+		res->version = strdup(p->version ? p->version : "");
 		res->current_state = strdup("Failed");
 		res->start_time = strdup(start_time);
 		res->complete_time = strdup(start_time);

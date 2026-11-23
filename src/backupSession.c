@@ -628,6 +628,10 @@ static void load_change_du_state(mxml_node_t *tree)
 
 	struct change_du_state *change_du_state_request = NULL;
 	change_du_state_request = calloc(1, sizeof(struct change_du_state));
+	if (change_du_state_request == NULL) {
+		CWMP_LOG(ERROR, "backup %s: change_du_state_request is null", __FUNCTION__);
+		return;
+	}
 	INIT_LIST_HEAD(&(change_du_state_request->list_operation));
 
 	struct xml_data_struct bkp_xml_cdu = {0};
@@ -637,7 +641,14 @@ static void load_change_du_state(mxml_node_t *tree)
 	bkp_xml_cdu.id = &change_du_state_request->id;
 	load_xml_node_data(BKP_CDU, tree, &bkp_xml_cdu);
 
-	list_add_tail(&(change_du_state_request->list_operation), &(list_change_du_state));
+	// Queue it through 'list' as the ChangeDUState RPC does, 'list_operation' holds its operations
+	change_du_state_request->handler_timer.cb = change_du_state_execute;
+	list_add_tail(&(change_du_state_request->list), &(list_change_du_state));
+
+	// Keep ids given to new ChangeDUState requests distinct from the restored ones
+	if (change_du_state_request->id > cwmp_ctx.cdu_id)
+		cwmp_ctx.cdu_id = change_du_state_request->id;
+
 	cwmp_set_end_session(END_SESSION_CDU);
 }
 
