@@ -1776,7 +1776,6 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 		snprintf(err_msg, sizeof(err_msg), "ScheduleInform queue is full, Max queue size (%d) and current request count (%d)", MAX_SCHEDULE_INFORM_QUEUE, count_schedule_inform_queue+1);
 		goto fault;
 	}
-	count_schedule_inform_queue++;
 
 	scheduled_time = time(NULL) + delay_seconds;
 	list_for_each (ilist, &(list_schedule_inform)) {
@@ -1789,6 +1788,7 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 	n = build_top_body_soap_response(cwmp_ctx.session->tree_out, "ScheduleInform");
 
 	if (!n) {
+		fault = FAULT_CPE_INTERNAL_ERROR;
 		snprintf(err_msg, sizeof(err_msg), "Failed to build SOAP message for ScheduleInform response");
 		goto fault;
 	}
@@ -1796,6 +1796,7 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 	CWMP_LOG(INFO, "Schedule inform event will start in %us", delay_seconds);
 	schedule_inform = calloc(1, sizeof(struct schedule_inform));
 	if (schedule_inform == NULL) {
+		fault = FAULT_CPE_INTERNAL_ERROR;
 		snprintf(err_msg, sizeof(err_msg), "Memory allocation failed of %zu bytes", sizeof(struct schedule_inform));
 		goto fault;
 	}
@@ -1809,6 +1810,8 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 	cwmp_ctx.sched_inform_id++;
 	schedule_inform->id = cwmp_ctx.sched_inform_id;
 	list_add(&(schedule_inform->list), ilist->prev);
+	// Count it only once it is queued, the fault paths above never undo it
+	count_schedule_inform_queue++;
 	bkp_session_insert_schedule_inform(schedule_inform->id, schedule_inform->scheduled_time, schedule_inform->commandKey);
 	bkp_session_save();
 
