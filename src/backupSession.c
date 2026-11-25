@@ -441,12 +441,15 @@ static void load_schedule_inform(mxml_node_t *tree)
 {
 	char *command_key = NULL;
 	time_t scheduled_time = 0;
+	int id = 0;
 	struct schedule_inform *schedule_inform = NULL;
 	struct list_head *ilist = NULL;
 
 	struct xml_data_struct bkp_xml_schedule_inform = {0};
 	bkp_xml_schedule_inform.command_key = &command_key;
 	bkp_xml_schedule_inform.time = (int *)&scheduled_time;
+	// <id> is always written by bkp_session_insert_schedule_inform, the loader writes through this pointer
+	bkp_xml_schedule_inform.id = &id;
 	load_xml_node_data(BKP_SCHEDULE_INFORM, tree, &bkp_xml_schedule_inform);
 
 	list_for_each (ilist, &(list_schedule_inform)) {
@@ -456,11 +459,24 @@ static void load_schedule_inform(mxml_node_t *tree)
 		}
 	}
 	schedule_inform = calloc(1, sizeof(struct schedule_inform));
-	if (schedule_inform != NULL) {
-		schedule_inform->commandKey = command_key;
-		schedule_inform->scheduled_time = scheduled_time;
-		list_add(&(schedule_inform->list), ilist->prev);
+	if (schedule_inform == NULL) {
+		CWMP_LOG(ERROR, "backup %s: schedule_inform is null", __FUNCTION__);
+		FREE(command_key);
+		return;
 	}
+
+	schedule_inform->commandKey = command_key;
+	schedule_inform->scheduled_time = scheduled_time;
+	schedule_inform->id = id;
+	schedule_inform->handler_timer.cb = cwmp_start_schedule_inform;
+	list_add(&(schedule_inform->list), ilist->prev);
+	count_schedule_inform_queue++;
+
+	// Keep ids given to new ScheduleInform requests distinct from the restored ones
+	if (id > cwmp_ctx.sched_inform_id)
+		cwmp_ctx.sched_inform_id = id;
+
+	cwmp_set_end_session(END_SESSION_SCHEDULE_INFORM);
 }
 
 static void load_download(mxml_node_t *tree)

@@ -21,4 +21,5 @@ void cwmp_start_schedule_inform(struct uloop_timeout *timeout);
 int cwmp_scheduleInform_remove_all();
 void apply_schedule_inform();
 int remove_schedule_inform(struct schedule_inform *schedule_inform);
+struct schedule_inform *get_schedule_inform_by_id(int id);
 #endif

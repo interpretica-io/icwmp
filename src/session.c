@@ -10,6 +10,7 @@
  */
 
 #include <stdlib.h>
+#include <stdint.h>
 #include <fcntl.h>
 #include <mxml.h>
 
@@ -539,8 +540,13 @@ void cwmp_schedule_session_with_event(struct uloop_timeout *timeout)
 		cwmp_root_cause_changedustate_complete(pdu_state_change_complete);
 #endif
 	} else if (session_event->event == Schedule_Inform_Evt) {
-		struct schedule_inform *schedule_inform = (struct schedule_inform *)session_event->extra_data;
-		cwmp_root_cause_schedule_inform(schedule_inform);
+		int id = (int)(intptr_t)session_event->extra_data;
+		struct schedule_inform *schedule_inform = get_schedule_inform_by_id(id);
+
+		if (schedule_inform != NULL)
+			cwmp_root_cause_schedule_inform(schedule_inform);
+		else
+			CWMP_LOG(INFO, "ScheduleInform %d was removed before its session", id);
 	} else if (session_event->event == EVENT_IDX_14HEARTBEAT) {
 		cwmp_ctx.session->session_status.next_heartbeat = false;
 		cwmp_ctx.session->session_status.is_heartbeat = true;
