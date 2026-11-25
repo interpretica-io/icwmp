@@ -421,6 +421,9 @@ end_upload:
 int cwmp_free_upload_request(struct upload *upload)
 {
 	if (upload != NULL) {
+		// The timer armed by apply_upload() must not outlive the request
+		uloop_timeout_cancel(&upload->handler_timer);
+
 		if (upload->command_key != NULL)
 			FREE(upload->command_key);
 

@@ -23,6 +23,8 @@ int count_schedule_inform_queue = 0;
 int remove_schedule_inform(struct schedule_inform *schedule_inform)
 {
 	if (schedule_inform != NULL) {
+		// The timer armed by apply_schedule_inform() must not outlive the entry
+		uloop_timeout_cancel(&schedule_inform->handler_timer);
 		list_del(&(schedule_inform->list));
 		bkp_session_delete_element("schedule_inform", schedule_inform->id);
 		FREE(schedule_inform->commandKey);

@@ -1005,6 +1005,9 @@ struct transfer_complete *set_download_error_transfer_complete(struct download *
 int cwmp_free_download_request(struct download *download)
 {
 	if (download != NULL) {
+		// The timer armed by apply_downloads() must not outlive the request
+		uloop_timeout_cancel(&download->handler_timer);
+
 		if (download->command_key != NULL)
 			free(download->command_key);
 
@@ -1031,6 +1034,9 @@ int cwmp_free_download_request(struct download *download)
 int cwmp_free_schedule_download_request(struct download *schedule_download)
 {
 	if (schedule_download != NULL) {
+		// The timer armed by apply_schedule_downloads() must not outlive the request
+		uloop_timeout_cancel(&schedule_download->handler_timer);
+
 		if (schedule_download->command_key != NULL)
 			free(schedule_download->command_key);
 
