@@ -220,8 +220,8 @@ int upload_file_in_subprocess(const char *file_path, const char *url, const char
 	blobmsg_add_string(&bbuf, "task", "upload");
 	blobmsg_add_string(&bbuf, "file_path", file_path);
 	blobmsg_add_string(&bbuf, "url", url);
-	blobmsg_add_string(&bbuf, "username", username);
-	blobmsg_add_string(&bbuf, "password", password);
+	blobmsg_add_string(&bbuf, "username", username ? username : "");
+	blobmsg_add_string(&bbuf, "password", password ? password : "");
 
 	if (CWMP_STRLEN(cwmp_ctx.net.l3_device))
 		blobmsg_add_string(&bbuf, "interface", cwmp_ctx.net.l3_device);
