@@ -1194,6 +1194,7 @@ int cwmp_handle_rpc_cpe_set_parameter_values(struct rpc *rpc)
 	LIST_HEAD(list_set_param_value);
 	LIST_HEAD(list_fault_param);
 
+	// cppcheck-suppress autoVariables ; reset to NULL on both exit paths below
 	rpc->list_set_value_fault = &list_fault_param;
 	struct xml_tag_validation spv_validation[] = {{"ParameterKey", VALIDATE_STR_SIZE, 0, 32}, {"Name", VALIDATE_STR_SIZE, 0, 256}};
 	struct xml_data_struct spv_xml_attrs = {0};
