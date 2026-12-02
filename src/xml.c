@@ -1537,7 +1537,8 @@ void xml_exit(void)
 
 int xml_send_message(struct rpc *rpc)
 {
-	char *s, *msg_out = NULL, *msg_in = NULL;
+	const char *s;
+	char *msg_out = NULL, *msg_in = NULL;
 	char c[512];
 	int msg_out_len = 0, f, r = 0;
 	mxml_node_t *b;
@@ -1641,7 +1642,7 @@ error:
 	return -1;
 }
 
-int xml_prepare_msg_out()
+int xml_prepare_msg_out(void)
 {
 	struct config *conf = &(cwmp_ctx.conf);
 	mxml_node_t *n;

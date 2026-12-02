@@ -305,7 +305,7 @@ struct xml_node_data {
 	} while (0)
 
 extern const char *cwmp_urls[];
-int xml_prepare_msg_out();
+int xml_prepare_msg_out(void);
 int xml_prepare_lwnotification_message(char **msg_out);
 int xml_set_cwmp_id_rpc_cpe();
 int xml_recreate_namespace(mxml_node_t *tree);

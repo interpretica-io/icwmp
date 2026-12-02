@@ -2489,7 +2489,7 @@ int cwmp_create_fault_message(struct rpc *rpc_cpe, int fault_code, const char *f
 
 	MXML_DELETE(cwmp_ctx.session->tree_out);
 
-	if (xml_prepare_msg_out(cwmp_ctx.session)) {
+	if (xml_prepare_msg_out()) {
 		memset(cwmp_ctx.session->fault_msg, 0, sizeof(cwmp_ctx.session->fault_msg));
 		return -1;
 	}

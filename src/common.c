@@ -1321,7 +1321,7 @@ int cwmp_strcasecmp(const char *s1, const char *s2, const char *origin, int pos)
 	}
 }
 
-char *cwmp_strstr(const char *s1, const char *s2, const char *origin, int pos)
+const char *cwmp_strstr(const char *s1, const char *s2, const char *origin, int pos)
 {
 	if (s1 != NULL && s2 != NULL) {
 		return strstr(s1, s2);
