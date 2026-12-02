@@ -331,7 +331,7 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 			snprintf(cmd, sizeof(cmd), "sh %s", VENDOR_LOG_SCRIPT);
 			memset(file_path, 0, sizeof(file_path));
 
-			FILE *pp = popen(cmd, "r"); // flawfinder: ignore
+			FILE *pp = popen(cmd, "r"); // flawfinder: ignore // NOLINT(cert-env33-c): fixed script path
 			if (pp != NULL) {
 				fgets(file_path, sizeof(file_path), pp);
 				pclose(pp);

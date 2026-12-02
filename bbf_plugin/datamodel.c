@@ -515,7 +515,7 @@ static void get_management_ip_port(char **listen_addr)
 
 			snprintf(cmd, sizeof(cmd), "netstat -nltp 2>/dev/null | grep \'%d/icwmpd\' | awk \'{print $4}\' | sed \'s/.*://\'", pid);
 			// Flawfinder: ignore
-			FILE *pp = popen(cmd, "r");
+			FILE *pp = popen(cmd, "r"); // NOLINT(cert-env33-c): only the daemon PID (%d) is formatted in
 			if (pp) {
 				fgets(line, sizeof(line), pp);
 				pclose(pp);

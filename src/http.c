@@ -547,7 +547,7 @@ static void http_success_cr(void)
 	int retry = 0, rc = -1;
 	while (rc != 0 && retry < 5) {
 		// Flawfinder: ignore
-		FILE *pp = popen("ubus call tr069 inform", "r");
+		FILE *pp = popen("ubus call tr069 inform", "r"); // NOLINT(cert-env33-c): constant command
 		if (pp) {
 			int status = pclose(pp);
 			rc = WEXITSTATUS(status);

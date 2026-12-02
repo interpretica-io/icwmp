@@ -467,7 +467,7 @@ int run_cmd(const char *cmd, char *output, size_t out_len)
 		return 0;
 	}
 
-	pp = popen(cmd, "r"); // flawfinder: ignore
+	pp = popen(cmd, "r"); // flawfinder: ignore // NOLINT(cert-env33-c): callers pass fixed commands, fixed paths or a checked interface name
 	if (pp == NULL) {
 		CWMP_LOG(ERROR, "Failed to run [%s]", cmd);
 		return -1;
