@@ -213,8 +213,8 @@ static int cwmp_init(void)
 	}
 
 	/* Write the pid */
-	// cppcheck-suppress cert-MSC24-C
-	rewind(cwmp_ctx.pid_file);
+	if (fseek(cwmp_ctx.pid_file, 0, SEEK_SET) != 0)
+		CWMP_LOG(ERROR, "Failed to rewind the pid file");
 	ftruncate(fileno(cwmp_ctx.pid_file), 0);
 	fprintf(cwmp_ctx.pid_file, "%d\n", getpid());
 	fflush(cwmp_ctx.pid_file);
