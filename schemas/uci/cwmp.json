@@ -422,8 +422,8 @@
           "name": "clock_sync_timeout",
           "type": "uinteger",
           "required": "no",
-          "default": "",
-          "description": "Number of seconds to wait for system clock to be synchronized before starting the first CWMP session."
+          "default": "128",
+          "description": "Number of seconds (0 to 180) to wait for the system clock to be synchronized before starting the first CWMP session over https. 0 disables the wait; out of range values fall back to the default. Until the clock is synchronized, the validity dates of the ACS certificate are not checked (TR-069 section 3.3)."
         },
         {
           "name": "KeepConfig",

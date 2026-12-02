@@ -164,6 +164,7 @@ static void wait_for_time_sync(void)
 
 		if (CWMP_STRCMP(cwmp_dm_param.value, "Disabled") == 0) {
 			CWMP_LOG(INFO, "Time.Status is Disabled, no need to wait");
+			cwmp_ctx.time_synced = true;
 			return;
 		}
 
@@ -175,10 +176,12 @@ static void wait_for_time_sync(void)
 		}
 
 		CWMP_LOG(INFO, "Clock is synchronized, ready to send inform");
+		cwmp_ctx.time_synced = true;
 		return;
 	}
 
-	CWMP_LOG(ERROR, "Clock not Synchronized in %d sec, last status %s", cwmp_ctx.conf.clock_sync_timeout, cwmp_dm_param.value);
+	CWMP_LOG(ERROR, "Clock not Synchronized in %d sec, last status %s, ACS certificate validity dates will not be checked until synchronized",
+		 cwmp_ctx.conf.clock_sync_timeout, cwmp_dm_param.value);
 	return;
 }
 

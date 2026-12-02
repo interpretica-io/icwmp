@@ -17,6 +17,7 @@
 #include <sys/ioctl.h>
 
 #include "http.h"
+#include "datamodel_interface.h"
 #include "log.h"
 #include "event.h"
 #include "ubus_utils.h"
@@ -24,6 +25,10 @@
 #include "digauth.h"
 #include "session.h"
 #include "uci_utils.h"
+
+// after common.h: x509v3.h may define string_to_hex as a macro
+#include <openssl/ssl.h>
+#include <openssl/x509_vfy.h>
 
 #define REALM "authenticate@cwmp"
 #define OPAQUE "11733b200778ce33060f31c9af70a870ba96ddd4"
@@ -209,10 +214,53 @@ static void http_set_security_options()
 	icwmp_curl_set_tls(curl);
 }
 
+static bool is_time_synced(void)
+{
+	struct cwmp_dm_parameter param = {0};
+
+	if (cwmp_ctx.time_synced)
+		return true;
+
+	// Status unreadable: keep full certificate validation
+	if (!cwmp_get_parameter_value("Device.Time.Status", &param))
+		return true;
+
+	if (CWMP_STRCMP(param.value, "Synchronized") == 0 || CWMP_STRCMP(param.value, "Disabled") == 0) {
+		CWMP_LOG(INFO, "Clock status [%s], ACS certificate validity dates checked again", param.value);
+		cwmp_ctx.time_synced = true;
+		return true;
+	}
+
+	return false;
+}
+
+static CURLcode ssl_ctx_no_time_check_cb(CURL *c __attribute__((unused)), void *ssl_ctx, void *arg __attribute__((unused)))
+{
+	X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param((SSL_CTX *)ssl_ctx), X509_V_FLAG_NO_CHECK_TIME);
+	return CURLE_OK;
+}
+
+// TR-069 3.3: without accurate time, ignore the not-before/not-after dates of the ACS certificate
+static void http_set_cert_time_check(CURL *c)
+{
+	if (cwmp_ctx.conf.insecure_enable || strncasecmp(cwmp_ctx.conf.acs_url, "https://", 8) != 0)
+		return;
+
+	if (is_time_synced()) {
+		curl_easy_setopt(c, CURLOPT_SSL_CTX_FUNCTION, NULL);
+		return;
+	}
+
+	if (curl_easy_setopt(c, CURLOPT_SSL_CTX_FUNCTION, ssl_ctx_no_time_check_cb) != CURLE_OK)
+		CWMP_LOG(WARNING, "Clock not synchronized and TLS backend cannot skip certificate time checks");
+}
+
 void icwmp_curl_set_tls(CURL *c)
 {
 	if (c == NULL)
 		return;
+
+	http_set_cert_time_check(c);
 
 	if (CWMP_STRLEN(cwmp_ctx.conf.acs_ssl_capath) !=0 ) {
 		curl_easy_setopt(c, CURLOPT_CAPATH, cwmp_ctx.conf.acs_ssl_capath);

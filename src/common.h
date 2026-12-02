@@ -246,6 +246,7 @@ typedef struct cwmp {
 	bool throttle_session_triggered;
 	bool acs_changed;
 	bool cr_ip_port_change;
+	bool time_synced;
 	int curr_delay_reboot;
 	time_t curr_schedule_reboot;
 	char ip_acs[128];
