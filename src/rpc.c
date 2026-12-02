@@ -1267,6 +1267,7 @@ int cwmp_handle_rpc_cpe_set_parameter_values(struct rpc *rpc)
 
 	cwmp_free_all_xml_data_list(&xml_list_set_param_value);
 	cwmp_free_all_dm_parameter_list(&list_set_param_value);
+	rpc->list_set_value_fault = NULL;
 	return 0;
 
 fault:
@@ -1276,6 +1277,7 @@ fault:
 		ret = -1;
 
 	cwmp_free_all_list_param_fault(rpc->list_set_value_fault);
+	rpc->list_set_value_fault = NULL;
 
 	icwmp_restart_services(RELOAD_END_SESSION, false, false);
 	return ret;
