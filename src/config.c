@@ -24,6 +24,15 @@
 #include "ssl_utils.h"
 #include "datamodel_interface.h"
 #include "heartbeat.h"
+
+/* UCI interface section names: [A-Za-z0-9_], 1..15 characters */
+static bool is_valid_iface_name(const char *name)
+{
+	size_t len = name ? strlen(name) : 0;
+
+	return len > 0 && len < 16 &&
+	       strspn(name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") == len;
+}
 #include "cwmp_http.h"
 
 static bool dhcp_discovered_acs()
@@ -172,7 +181,8 @@ void cwmp_config_load()
 					icwmp_ubus_invoke("network.interface", "status", b.head, get_interface_proto_cb, &proto);
 
 					if (CWMP_STRCMP(proto, "pppoe") == 0) {
-						if (file_exists(PPPOE_ACS_UPDATE_SCRIPT)) {
+						if (file_exists(PPPOE_ACS_UPDATE_SCRIPT) &&
+						    is_valid_iface_name(cwmp_ctx.conf.default_wan_iface)) {
 							char cmd[BUF_SIZE_256] = {0};
 							snprintf(cmd, sizeof(cmd), "%s %s", PPPOE_ACS_UPDATE_SCRIPT, cwmp_ctx.conf.default_wan_iface);
 							run_cmd(cmd, NULL, 0);
