@@ -10,6 +10,9 @@
  */
 #include <curl/curl.h>
 #include <string.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <libubox/blobmsg_json.h>
 
 #include "download.h"
@@ -177,8 +180,19 @@ int download_file(const char *file_path, const char *url, const char *username, 
 		if (file_path == NULL)
 			file_path = "/tmp/download_file";
 
-		// cppcheck-suppress cert-MSC24-C
-		FILE *fp = fopen(file_path, "wb");
+		// A new file only root owns: whatever is at the fixed /tmp path, even another user's file, is never written through
+		unlink(file_path);
+		FILE *fp = NULL;
+		int fd = open(file_path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+		if (fd < 0) {
+			CWMP_LOG(ERROR, "Failed to create the download file [%s]: %s", file_path, strerror(errno));
+		} else {
+			fp = fdopen(fd, "wb");
+			if (fp == NULL) {
+				CWMP_LOG(ERROR, "Failed to open the download file [%s]: %s", file_path, strerror(errno));
+				close(fd);
+			}
+		}
 		if (fp) {
 			curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
 			res = curl_easy_perform(curl);
