@@ -13,7 +13,10 @@
 #include <stdlib.h>
 #include <limits.h>
 #include <errno.h>
+#include <string.h>
+#include <unistd.h>
 #include <sys/stat.h>
+#include <fcntl.h>
 
 #include "upload.h"
 #include "download.h"
@@ -302,6 +305,45 @@ enum upload_filetypes get_upload_filetype(const char *file_type, int *instance)
 	return __MAX_UPLOAD_FILETYPE;
 }
 
+#define ICWMP_TMP_STALE_TEMPLATE ICWMP_TMP_PATH ".stale.XXXXXX"
+
+// Make ICWMP_TMP_PATH a folder only this daemon's user can use; anything else under that name is moved aside
+static int prepare_tmp_folder(void)
+{
+	char stale[sizeof(ICWMP_TMP_STALE_TEMPLATE)] = {0};
+	char dest[sizeof(stale) + 8] = {0};
+	int fd = open(ICWMP_TMP_PATH, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+
+	if (fd >= 0) {
+		struct stat st;
+		// Our own folder that no one else can write to: just close it to others
+		bool own = fstat(fd, &st) == 0 && st.st_uid == geteuid() && (st.st_mode & (S_IWGRP | S_IWOTH)) == 0;
+		int ret = own ? fchmod(fd, S_IRWXU) : -1;
+
+		close(fd);
+		if (own)
+			return ret;
+	} else if (errno == ENOENT) {
+		return mkdir(ICWMP_TMP_PATH, S_IRWXU);
+	} else if (errno != ENOTDIR && errno != ELOOP) {
+		return -1;
+	}
+
+	// Moved into a new private folder, never deleted: its content is not ours
+	snprintf(stale, sizeof(stale), "%s", ICWMP_TMP_STALE_TEMPLATE);
+	if (mkdtemp(stale) == NULL)
+		return -1;
+	snprintf(dest, sizeof(dest), "%s/icwmp", stale);
+	if (rename(ICWMP_TMP_PATH, dest) != 0) {
+		rmdir(stale);
+		return -1;
+	}
+	CWMP_LOG(WARNING, "Moved an unsafe %s to %s", ICWMP_TMP_PATH, dest);
+
+	// Fails with EEXIST if something was created in between; that is never used
+	return mkdir(ICWMP_TMP_PATH, S_IRWXU);
+}
+
 int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptransfer_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
@@ -323,16 +365,16 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 		goto end_upload;
 	}
 
-	if (!folder_exists(ICWMP_TMP_PATH)) {
-		int status = mkdir(ICWMP_TMP_PATH, S_IRWXU);
-		if (status != 0) {
-			snprintf(err_msg, sizeof(err_msg), "Failed to create (%s) folder", ICWMP_TMP_PATH);
-			goto end_upload;
-		}
+	if (prepare_tmp_folder() != 0) {
+		error = FAULT_CPE_UPLOAD_FAILURE;
+		snprintf(err_msg, sizeof(err_msg), "Failed to prepare the (%s) folder: %s", ICWMP_TMP_PATH, strerror(errno));
+		goto end_upload;
 	}
 
+	// The exports append, so a file left by an interrupted upload is removed first
 	if (pupload->filetype == UPLOAD_FILETYPE_VENDOR_CONFIG) {
 		snprintf(file_path, sizeof(file_path), "%s/all_configs", ICWMP_TMP_PATH);
+		remove_file(file_path);
 		export_std_uci(file_path);
 	} else if (pupload->filetype == UPLOAD_FILETYPE_VENDOR_LOG) {
 		if (file_exists(VENDOR_LOG_SCRIPT)) {
@@ -363,6 +405,7 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 		lookup_vcf_name(pupload->f_instance, &name);
 		if (name && strlen(name) > 0) {
 			snprintf(file_path, sizeof(file_path), "%s/%s", ICWMP_TMP_PATH, name);
+			remove_file(file_path);
 			export_uci_package(name, file_path);
 			FREE(name);
 		} else {
@@ -375,6 +418,8 @@ int cwmp_launch_upload(struct upload *pupload, struct transfer_complete **ptrans
 
 		snprintf(file_path, sizeof(file_path), "%s/.cwmp_upload.tar", ICWMP_TMP_PATH);
 		snprintf(arch_path, sizeof(arch_path), "file://%s", file_path);
+		// Remove a leftover archive so that file_exists() below only finds the one made now
+		remove_file(file_path);
 
 		if (0 != generate_log_archive(pupload->f_instance, arch_path)) {
 			error = FAULT_CPE_UPLOAD_FAILURE;
