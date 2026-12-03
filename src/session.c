@@ -138,6 +138,10 @@ int cwmp_schedule_rpc()
 			rpc_acs = list_entry(ilist, struct rpc, list);
 			if (rpc_acs_methods[rpc_acs->type].acs_support == RPC_ACS_NOT_SUPPORT) {
 				CWMP_LOG(WARNING, "The RPC method %s is not included in the RPCs list supported by the ACS", rpc_acs_methods[rpc_acs->type].name);
+				// Step back before the free, as below, so the loop never reads the freed node
+				ilist = ilist->prev;
+				if (rpc_acs_methods[rpc_acs->type].extra_clean != NULL)
+					rpc_acs_methods[rpc_acs->type].extra_clean(rpc_acs);
 				cwmp_session_rpc_destructor(rpc_acs);
 				continue;
 			}
