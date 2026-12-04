@@ -184,13 +184,13 @@ static char *get_software_module_object_eq(const char *param1, const char *val1,
 		return NULL;
 
 	struct cwmp_dm_parameter *param_value = NULL;
-	char instance[8] = {0};
+	char instance[16] = {0};
 	regex_t regex1 = {};
 	regex_t regex2 = {};
 	bool softwaremodule_filter_param = false;
 	char regstr1[256];
 
-	snprintf(regstr1, sizeof(regstr1), "^Device.SoftwareModules.DeploymentUnit.[1-9][0-9]*.%s$", param1);
+	snprintf(regstr1, sizeof(regstr1), "^Device\\.SoftwareModules\\.DeploymentUnit\\.[1-9][0-9]*\\.%s$", param1);
 	if (regcomp(&regex1, regstr1, 0) != 0) {
 		CWMP_LOG(ERROR, "Failed to compile regex1: %s", regstr1);
 		return NULL;
@@ -198,7 +198,7 @@ static char *get_software_module_object_eq(const char *param1, const char *val1,
 
 	if (param2) {
 		char regstr2[256];
-		snprintf(regstr2, sizeof(regstr2), "^Device.SoftwareModules.DeploymentUnit.[1-9][0-9]*.%s$", param2);
+		snprintf(regstr2, sizeof(regstr2), "^Device\\.SoftwareModules\\.DeploymentUnit\\.[1-9][0-9]*\\.%s$", param2);
 		if (regcomp(&regex2, regstr2, 0) != 0) {
 			CWMP_LOG(ERROR, "Failed to compile regex2: %s", regstr2);
 			regfree(&regex1);
@@ -216,7 +216,12 @@ static char *get_software_module_object_eq(const char *param1, const char *val1,
 		if (softwaremodule_filter_param == false)
 			continue;
 
-		snprintf(instance, (size_t)(strchr(param_value->name + strlen("Device.SoftwareModules.DeploymentUnit."), '.') - param_value->name - strlen("Device.SoftwareModules.DeploymentUnit.") + 1), "%s", (char *)(param_value->name + strlen("Device.SoftwareModules.DeploymentUnit.")));
+		const char *inst = param_value->name + strlen("Device.SoftwareModules.DeploymentUnit.");
+		size_t len = strspn(inst, "0123456789");
+
+		// Copy the instance number only if it fits
+		if (len > 0 && len < sizeof(instance) && inst[len] == '.')
+			memcpy(instance, inst, len);
 		break;
 	}
 
@@ -232,8 +237,10 @@ static int get_deployment_unit_name_version(char *uuid, char **name, char **vers
 	char *sw_by_uuid_instance = NULL, name_param[128], version_param[128], environment_param[128];
 	LIST_HEAD(sw_parameters);
 	sw_by_uuid_instance = get_software_module_object_eq("UUID", uuid, NULL, NULL, &sw_parameters);
-	if (!sw_by_uuid_instance)
+	if (!sw_by_uuid_instance) {
+		cwmp_free_all_dm_parameter_list(&sw_parameters);
 		return 0;
+	}
 
 	snprintf(name_param, sizeof(name_param), "Device.SoftwareModules.DeploymentUnit.%s.Name", sw_by_uuid_instance);
 	snprintf(version_param, sizeof(version_param), "Device.SoftwareModules.DeploymentUnit.%s.Version", sw_by_uuid_instance);
@@ -256,6 +263,7 @@ static int get_deployment_unit_name_version(char *uuid, char **name, char **vers
 		}
 	}
 	cwmp_free_all_dm_parameter_list(&sw_parameters);
+	FREE(sw_by_uuid_instance);
 	return 1;
 }
 
@@ -266,6 +274,7 @@ char *get_deployment_unit_by_uuid(char *uuid)
 	char *sw_by_uuid_instance = NULL;
 	LIST_HEAD(sw_parameters);
 	sw_by_uuid_instance = get_software_module_object_eq("UUID", uuid, NULL, NULL, &sw_parameters);
+	cwmp_free_all_dm_parameter_list(&sw_parameters);
 	return sw_by_uuid_instance;
 }
 
@@ -419,14 +428,6 @@ static int cwmp_launch_du_uninstall(const char *du_path, const char *uuid,
 	return error;
 }
 
-char *get_package_name_by_url(char *url)
-{
-        char *slash = strrchr(url, '/');
-        if (slash == NULL)
-                return NULL;
-        return slash+1;
-}
-
 int change_du_state_fault(struct change_du_state *pchange_du_state, struct du_state_change_complete **pdu_state_change_complete)
 {
 	int error = FAULT_CPE_NO_FAULT;
@@ -556,8 +557,6 @@ void change_du_state_execute(struct uloop_timeout *utimeout)
 
 			error = cwmp_launch_du_install(p->url, p->uuid, p->username, p->password, path, p->executionenvref, &res);
 
-			package_name = get_package_name_by_url(p->url);
-
 			if (error != FAULT_CPE_NO_FAULT) {
 				char end_time[26] = {0};
 				get_time(time(NULL), end_time, sizeof(end_time));
@@ -601,12 +600,12 @@ void change_du_state_execute(struct uloop_timeout *utimeout)
 
 			if (error != FAULT_CPE_NO_FAULT) {
 				struct cwmp_dm_parameter dm_param = {0};
-				char version_param_path[128] = {0};
+				char version_param_path[sizeof(du_path) + sizeof("Version")] = {0};
 				char end_time[26] = {0};
 
 				get_time(time(NULL), end_time, sizeof(end_time));
 
-				snprintf(version_param_path, sizeof(version_param_path), "%s.Version", du_ref);
+				snprintf(version_param_path, sizeof(version_param_path), "%sVersion", du_path);
 				cwmp_get_parameter_value(version_param_path, &dm_param);
 
 				res->current_state = strdup("Failed");
@@ -682,11 +681,13 @@ void change_du_state_execute(struct uloop_timeout *utimeout)
 			}
 
 			FREE(du_ref);
-			FREE(package_name);
-			FREE(package_version);
-			FREE(package_env);
 			break;
 		}
+
+		// Uninstall sets these, and leaves them set when it stops early
+		FREE(package_name);
+		FREE(package_version);
+		FREE(package_env);
 	}
 	bkp_session_delete_element("change_du_state", pchange_du_state->id);
 	bkp_session_save();
