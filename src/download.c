@@ -54,6 +54,55 @@ void file_transfer_set_protocols(CURL *curl)
 	curl_easy_setopt(curl, CURLOPT_FTP_SKIP_PASV_IP, 1L);
 }
 
+bool check_valid_download_filetypes(enum download_filetypes filetype)
+{
+	bool res = false;
+
+	switch(filetype) {
+		case DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE:
+		case DOWNLOAD_FILETYPE_WEB_CONTENT:
+		case DOWNLOAD_FILETYPE_VENDOR_CONFIG:
+		case DOWNLOAD_FILETYPE_TONE_FILE:
+		case DOWNLOAD_FILETYPE_RINGER:
+		case DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE:
+#ifdef ICWMP_ENABLE_OPCONF_SUPPORT
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF:
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF:
+		case DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF:
+		case DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE:
+#endif
+			res = true;
+			break;
+		default:
+			res = false;
+	}
+
+	return res;
+}
+
+// Check a Download, ScheduleDownload or Upload URL, returns the RPC fault code
+int file_transfer_check_url(const char *url, char *err_msg, size_t len)
+{
+	if (CWMP_STRLEN(url) == 0) {
+		snprintf(err_msg, len, "URL is empty");
+		return FAULT_CPE_REQUEST_DENIED;
+	}
+
+	if (strchr(url, '@') != NULL) {
+		snprintf(err_msg, len, "User credential is present in URL");
+		return FAULT_CPE_INVALID_ARGUMENTS;
+	}
+
+	if (strncmp(url, DOWNLOAD_PROTOCOL_HTTP, strlen(DOWNLOAD_PROTOCOL_HTTP)) != 0 &&
+	    strncmp(url, DOWNLOAD_PROTOCOL_HTTPS, strlen(DOWNLOAD_PROTOCOL_HTTPS)) != 0 &&
+	    strncmp(url, DOWNLOAD_PROTOCOL_FTP, strlen(DOWNLOAD_PROTOCOL_FTP)) != 0) {
+		snprintf(err_msg, len, "Requested protocol (%s) is not supported", url);
+		return FAULT_CPE_FILE_TRANSFER_UNSUPPORTED_PROTOCOL;
+	}
+
+	return FAULT_CPE_NO_FAULT;
+}
+
 /*
  * Status code of a finished file transfer, as used by the Download and Upload callers.
  * For FTP the last FTP reply (e.g. 226) is mapped to the equivalent HTTP status, so that

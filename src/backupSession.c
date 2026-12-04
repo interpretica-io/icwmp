@@ -482,7 +482,22 @@ static void load_schedule_inform(mxml_node_t *tree)
 	cwmp_set_end_session(END_SESSION_SCHEDULE_INFORM);
 }
 
-static void load_download(mxml_node_t *tree)
+// A saved transfer must pass the same checks as the RPC that queued it
+static bool saved_transfer_is_valid(const char *name, const char *url, bool valid_filetype)
+{
+	char err_msg[256] = {0};
+
+	if (!valid_filetype)
+		snprintf(err_msg, sizeof(err_msg), "invalid file type");
+	else if (file_transfer_check_url(url, err_msg, sizeof(err_msg)) == FAULT_CPE_NO_FAULT)
+		return true;
+
+	CWMP_LOG(WARNING, "backup: dropping a saved %s: %s", name, err_msg);
+	return false;
+}
+
+// Returns false if the saved entry is invalid and must be removed from the backup
+static bool load_download(mxml_node_t *tree)
 {
 	struct download *download_request = NULL;
 	struct list_head *ilist = NULL;
@@ -490,12 +505,12 @@ static void load_download(mxml_node_t *tree)
 
 	if (tree == NULL) {
 		CWMP_LOG(ERROR, "backup %s: tree is null", __FUNCTION__);
-		return;
+		return true;
 	}
 	download_request = calloc(1, sizeof(struct download));
 	if (download_request == NULL) {
 		CWMP_LOG(ERROR, "backup %s: download_request is null", __FUNCTION__);
-		return;
+		return true;
 	}
 
 	struct xml_data_struct bkp_xml_download = {0};
@@ -511,6 +526,11 @@ static void load_download(mxml_node_t *tree)
 	load_xml_node_data(BKP_DOWNLOAD, tree, &bkp_xml_download);
 
 	download_request->filetype = get_download_filetype(download_request->file_type);
+	if (!saved_transfer_is_valid("download", download_request->url, check_valid_download_filetypes(download_request->filetype))) {
+		cwmp_free_download_request(download_request);
+		return false;
+	}
+
 	download_request->handler_timer.cb = cwmp_start_download;
 
 	list_for_each (ilist, &(list_download)) {
@@ -523,9 +543,10 @@ static void load_download(mxml_node_t *tree)
 	if (download_request->scheduled_time != 0)
 		count_download_queue++;
 	cwmp_set_end_session(END_SESSION_DOWNLOAD);
+	return true;
 }
 
-static void load_schedule_download(mxml_node_t *tree)
+static bool load_schedule_download(mxml_node_t *tree)
 {
 	struct download *download_request = NULL;
 	struct list_head *ilist = NULL;
@@ -533,12 +554,12 @@ static void load_schedule_download(mxml_node_t *tree)
 
 	if (tree == NULL) {
 		CWMP_LOG(ERROR, "backup %s: tree is null", __FUNCTION__);
-		return;
+		return true;
 	}
 	download_request = calloc(1, sizeof(struct download));
 	if (download_request == NULL) {
 		CWMP_LOG(ERROR, "backup %s: download_request is null", __FUNCTION__);
-		return;
+		return true;
 	}
 
 	struct xml_data_struct bkp_xml_sched_download = {0};
@@ -561,13 +582,12 @@ static void load_schedule_download(mxml_node_t *tree)
 	bkp_xml_sched_download.id = &download_request->id;
 	load_xml_node_data(BKP_SCHED_DOWNLOAD, tree, &bkp_xml_sched_download);
 
-	if (CWMP_STRLEN(download_request->url) == 0) {
-		CWMP_LOG(WARNING, "backup %s: ignoring a schedule download without URL", __FUNCTION__);
+	download_request->filetype = get_download_filetype(download_request->file_type);
+	if (!saved_transfer_is_valid("schedule download", download_request->url, check_valid_download_filetypes(download_request->filetype))) {
 		cwmp_free_schedule_download_request(download_request);
-		return;
+		return false;
 	}
 
-	download_request->filetype = get_download_filetype(download_request->file_type);
 	download_request->handler_timer.cb = cwmp_start_schedule_download;
 	list_for_each (ilist, &(list_schedule_download)) {
 		idownload_request = list_entry(ilist, struct download, list);
@@ -578,9 +598,10 @@ static void load_schedule_download(mxml_node_t *tree)
 	list_add(&(download_request->list), ilist->prev);
 	count_download_queue++;
 	cwmp_set_end_session(END_SESSION_SCHEDULE_DOWNLOAD);
+	return true;
 }
 
-static void load_upload(mxml_node_t *tree)
+static bool load_upload(mxml_node_t *tree)
 {
 	struct upload *upload_request = NULL;
 	struct list_head *ilist = NULL;
@@ -588,12 +609,12 @@ static void load_upload(mxml_node_t *tree)
 
 	if (tree == NULL) {
 		CWMP_LOG(ERROR, "backup %s: tree is null", __FUNCTION__);
-		return;
+		return true;
 	}
 	upload_request = calloc(1, sizeof(struct upload));
 	if (upload_request == NULL) {
 		CWMP_LOG(ERROR, "backup %s: download_request is null", __FUNCTION__);
-		return;
+		return true;
 	}
 
 	struct xml_data_struct bkp_xml_upload = {0};
@@ -606,6 +627,11 @@ static void load_upload(mxml_node_t *tree)
 	bkp_xml_upload.id = &upload_request->id;
 	load_xml_node_data(BKP_UPLOAD, tree, &bkp_xml_upload);
 	upload_request->filetype = get_upload_filetype(upload_request->file_type, &upload_request->f_instance);
+	if (!saved_transfer_is_valid("upload", upload_request->url, upload_request->filetype != __MAX_UPLOAD_FILETYPE)) {
+		cwmp_free_upload_request(upload_request);
+		return false;
+	}
+
 	upload_request->handler_timer.cb = cwmp_start_upload;
 
 	list_for_each (ilist, &(list_upload)) {
@@ -618,6 +644,7 @@ static void load_upload(mxml_node_t *tree)
 	if (upload_request->scheduled_time != 0)
 		count_upload_queue++;
 	cwmp_set_end_session(END_SESSION_UPLOAD);
+	return true;
 }
 
 #ifdef ICWMP_ENABLE_SMM_SUPPORT
@@ -745,10 +772,12 @@ static void load_autonomous_transfer_complete(mxml_node_t *tree)
 int cwmp_load_saved_session(char **ret, enum backup_loading load)
 {
 	mxml_node_t *b;
+	bool dropped = false;
 
 	b = bkp_tree;
 	b = mxmlWalkNext(b, bkp_tree, MXML_DESCEND);
 	while (b) {
+		bool keep = true;
 		mxml_type_t ntype = mxmlGetType(b);
 		const char *elem_name = mxmlGetElement(b);
 		if (load == ACS) {
@@ -779,9 +808,9 @@ int cwmp_load_saved_session(char **ret, enum backup_loading load)
 			if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "cwmp_event") == 0) {
 				load_queue_event(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "download") == 0) {
-				load_download(b);
+				keep = load_download(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "upload") == 0) {
-				load_upload(b);
+				keep = load_upload(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "transfer_complete") == 0) {
 				load_transfer_complete(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "schedule_inform") == 0) {
@@ -795,13 +824,26 @@ int cwmp_load_saved_session(char **ret, enum backup_loading load)
 				load_autonomous_du_state_change_complete(b);
 #endif
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "schedule_download") == 0) {
-				load_schedule_download(b);
+				keep = load_schedule_download(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "autonomous_transfer_complete") == 0) {
 				load_autonomous_transfer_complete(b);
 			}
 		}
+		if (!keep) {
+			// Step to the next node before deleting this one
+			mxml_node_t *invalid = b;
+
+			b = mxmlWalkNext(b, bkp_tree, MXML_NO_DESCEND);
+			mxmlDelete(invalid);
+			dropped = true;
+			continue;
+		}
+
 		b = mxmlWalkNext(b, bkp_tree, MXML_NO_DESCEND);
 	}
+
+	if (dropped)
+		bkp_session_save();
 
 	return CWMP_OK;
 }

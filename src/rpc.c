@@ -1931,32 +1931,6 @@ error:
 }
 #endif
 
-static bool check_valid_download_filetypes(enum download_filetypes filetype)
-{
-	bool res = false;
-
-	switch(filetype) {
-		case DOWNLOAD_FILETYPE_FIRMWARE_UPGRADE_IMAGE:
-		case DOWNLOAD_FILETYPE_WEB_CONTENT:
-		case DOWNLOAD_FILETYPE_VENDOR_CONFIG:
-		case DOWNLOAD_FILETYPE_TONE_FILE:
-		case DOWNLOAD_FILETYPE_RINGER:
-		case DOWNLOAD_FILETYPE_STORED_FIRMWARE_IMAGE:
-#ifdef ICWMP_ENABLE_OPCONF_SUPPORT
-		case DOWNLOAD_FILETYPE_UPGRADE_WITH_NOCONF:
-		case DOWNLOAD_FILETYPE_UPGRADE_WITH_USERCONF:
-		case DOWNLOAD_FILETYPE_UPGRADE_WITH_FULLCONF:
-		case DOWNLOAD_FILETYPE_OPERATOR_CONF_FILE:
-#endif
-			res = true;
-			break;
-		default:
-			res = false;
-	}
-
-	return res;
-}
-
 /*
  * [RPC CPE]: Download
  */
@@ -2024,15 +1998,8 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 	} else if (count_download_queue >= MAX_DOWNLOAD_QUEUE) {
 		error = FAULT_CPE_RESOURCES_EXCEEDED;
 		snprintf(err_msg, sizeof(err_msg), "Download queue is full, queue size: %d, current request count: %d", MAX_DOWNLOAD_QUEUE, count_download_queue+1);
-	} else if (CWMP_STRLEN(download->url) == 0) {
-		error = FAULT_CPE_REQUEST_DENIED;
-		snprintf(err_msg, sizeof(err_msg), "URL is empty in download request");
-	} else if (CWMP_STRSTR(download->url, "@") != NULL) {
-		error = FAULT_CPE_INVALID_ARGUMENTS;
-		snprintf(err_msg, sizeof(err_msg), "User credential is present in URL: (%s)", download->url);
-	} else if (CWMP_STRNCMP(download->url, DOWNLOAD_PROTOCOL_HTTP, strlen(DOWNLOAD_PROTOCOL_HTTP)) != 0 && CWMP_STRNCMP(download->url, DOWNLOAD_PROTOCOL_HTTPS, strlen(DOWNLOAD_PROTOCOL_HTTPS)) != 0 && CWMP_STRNCMP(download->url, DOWNLOAD_PROTOCOL_FTP, strlen(DOWNLOAD_PROTOCOL_FTP)) != 0) {
-		error = FAULT_CPE_FILE_TRANSFER_UNSUPPORTED_PROTOCOL;
-		snprintf(err_msg, sizeof(err_msg), "Requested protocol (%s) is not supported", download->url);
+	} else {
+		error = file_transfer_check_url(download->url, err_msg, sizeof(err_msg));
 	}
 	if (error != FAULT_CPE_NO_FAULT)
 		goto fault;
@@ -2203,16 +2170,7 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 		error = FAULT_CPE_RESOURCES_EXCEEDED;
 		snprintf(err_msg, sizeof(err_msg), "Download queue is full, Queue size: %d and current request count: %d",
 			MAX_DOWNLOAD_QUEUE, count_download_queue+1);
-	} else if (CWMP_STRLEN(schedule_download->url) == 0) {
-		error = FAULT_CPE_REQUEST_DENIED;
-		snprintf(err_msg, sizeof(err_msg), "No url found in ScheduleDownload request message");
-	} else if (CWMP_STRSTR(schedule_download->url, "@") != NULL) {
-		error = FAULT_CPE_INVALID_ARGUMENTS;
-		snprintf(err_msg, sizeof(err_msg), "URL (%s) contains user credentials", schedule_download->url);
-	} else if (CWMP_STRNCMP(schedule_download->url, DOWNLOAD_PROTOCOL_HTTP, strlen(DOWNLOAD_PROTOCOL_HTTP)) != 0 && CWMP_STRNCMP(schedule_download->url, DOWNLOAD_PROTOCOL_HTTPS, strlen(DOWNLOAD_PROTOCOL_HTTPS)) != 0 && CWMP_STRNCMP(schedule_download->url, DOWNLOAD_PROTOCOL_FTP, strlen(DOWNLOAD_PROTOCOL_FTP)) != 0) {
-		error = FAULT_CPE_FILE_TRANSFER_UNSUPPORTED_PROTOCOL;
-		snprintf(err_msg, sizeof(err_msg), "Invalid file type: (%s)", schedule_download->url);
-	} else {
+	} else if ((error = file_transfer_check_url(schedule_download->url, err_msg, sizeof(err_msg))) == FAULT_CPE_NO_FAULT) {
 		for (j = 0; j < i * 2 - 1; j++) {
 			if (schedule_download_delay[j] > schedule_download_delay[j + 1]) {
 				error = FAULT_CPE_INVALID_ARGUMENTS;
@@ -2344,15 +2302,8 @@ int cwmp_handle_rpc_cpe_upload(struct rpc *rpc)
 	} else if (count_upload_queue >= MAX_UPLOAD_QUEUE) {
 		error = FAULT_CPE_RESOURCES_EXCEEDED;
 		snprintf(err_msg, sizeof(err_msg), "Maximum queue limit %d exceeded, current request number: %d", MAX_UPLOAD_QUEUE, count_upload_queue+1);
-	} else if (CWMP_STRLEN(upload->url) == 0) {
-		error = FAULT_CPE_REQUEST_DENIED;
-		snprintf(err_msg, sizeof(err_msg), "No url found in upload request");
-	} else if (CWMP_STRSTR(upload->url, "@") != NULL) {
-		error = FAULT_CPE_INVALID_ARGUMENTS;
-		snprintf(err_msg, sizeof(err_msg), "Request ignored due to user credential exist in upload url (%s)", upload->url);
-	} else if (CWMP_STRNCMP(upload->url, DOWNLOAD_PROTOCOL_HTTPS, strlen(DOWNLOAD_PROTOCOL_HTTPS)) != 0  && CWMP_STRNCMP(upload->url, DOWNLOAD_PROTOCOL_HTTP, strlen(DOWNLOAD_PROTOCOL_HTTP)) != 0 && CWMP_STRNCMP(upload->url, DOWNLOAD_PROTOCOL_FTP, strlen(DOWNLOAD_PROTOCOL_FTP)) != 0) {
-		error = FAULT_CPE_FILE_TRANSFER_UNSUPPORTED_PROTOCOL;
-		snprintf(err_msg, sizeof(err_msg), "Requested protocol is not supported (%s)", upload->url);
+	} else {
+		error = file_transfer_check_url(upload->url, err_msg, sizeof(err_msg));
 	}
 
 	if (error != FAULT_CPE_NO_FAULT)

@@ -40,5 +40,7 @@ void apply_schedule_downloads();
 void cwmp_start_schedule_download(struct uloop_timeout *timeout);
 enum download_filetypes get_download_filetype(const char *file_type);
 void file_transfer_set_protocols(CURL *curl);
+int file_transfer_check_url(const char *url, char *err_msg, size_t len);
+bool check_valid_download_filetypes(enum download_filetypes filetype);
 long file_transfer_result_code(CURL *curl, const char *url, CURLcode res);
 #endif
