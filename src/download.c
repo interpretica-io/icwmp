@@ -13,6 +13,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <sys/statvfs.h>
 #include <libubox/blobmsg_json.h>
 
 #include "download.h"
@@ -31,6 +32,8 @@
 #endif
 
 #define MACRO_ENGINE "/sbin/macro_engine.sh"
+#define DOWNLOAD_MIN_FREE_RESERVE (16LL * 1024 * 1024)
+#define DOWNLOAD_RESULT_NO_SPACE (-2)
 
 LIST_HEAD(list_download);
 LIST_HEAD(list_schedule_download);
@@ -149,6 +152,7 @@ int download_file(const char *file_path, const char *url, const char *username, 
 	if (curl) {
 		CURLcode res = CURLE_FAILED_INIT;
 		bool write_failed = false;
+		bool no_space = false;
 
 		curl_easy_setopt(curl, CURLOPT_URL, url);
 		curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 1L);
@@ -194,17 +198,45 @@ int download_file(const char *file_path, const char *url, const char *username, 
 			}
 		}
 		if (fp) {
-			curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
-			res = curl_easy_perform(curl);
-			if (res != CURLE_OK) {
-				CWMP_LOG(WARNING, "Curl failed [%s], file[%s]", curl_easy_strerror(res), url);
+			bool limited = false;
+			curl_off_t limit = 0;
+			struct statvfs vfs;
+
+			if (fstatvfs(fd, &vfs) == 0) {
+				curl_off_t total = (curl_off_t)vfs.f_blocks * (curl_off_t)vfs.f_frsize;
+				curl_off_t reserve = (total / 10 > DOWNLOAD_MIN_FREE_RESERVE) ? total / 10 : DOWNLOAD_MIN_FREE_RESERVE;
+
+				limit = (curl_off_t)vfs.f_bavail * (curl_off_t)vfs.f_frsize - reserve;
+				limited = true;
+			} else {
+				CWMP_LOG(WARNING, "Failed to get the free space for [%s]: %s", file_path, strerror(errno));
+			}
+
+			if (limited && limit <= 0) {
+				CWMP_LOG(ERROR, "Not enough free space for the download file [%s]", file_path);
+				no_space = true;
+			} else {
+				if (limited)
+					curl_easy_setopt(curl, CURLOPT_MAXFILESIZE_LARGE, limit);
+
+				curl_easy_setopt(curl, CURLOPT_WRITEDATA, fp);
+				res = curl_easy_perform(curl);
+				if (res == CURLE_FILESIZE_EXCEEDED) {
+					CWMP_LOG(ERROR, "Download is larger than the %lld bytes available for [%s]", (long long)limit, file_path);
+					no_space = true;
+				} else if (res != CURLE_OK) {
+					CWMP_LOG(WARNING, "Curl failed [%s], file[%s]", curl_easy_strerror(res), url);
+				}
 			}
 			if (fclose(fp) != 0) {
 				CWMP_LOG(ERROR, "Failed to write the downloaded file [%s]", file_path);
 				write_failed = true;
 			}
 		}
-		res_code = write_failed ? 0 : file_transfer_result_code(curl, url, res);
+		if (no_space)
+			res_code = DOWNLOAD_RESULT_NO_SPACE;
+		else
+			res_code = write_failed ? 0 : file_transfer_result_code(curl, url, res);
 
 		curl_easy_cleanup(curl);
 	}
@@ -258,7 +290,7 @@ char *download_file_task_function(char *task)
 int download_file_in_subprocess(const char *file_path, const char *url, const char *username, const char *password)
 {
 	if (url == NULL) {
-		CWMP_LOG(ERROR, "download %s: url is null");
+		CWMP_LOG(ERROR, "download %s: url is null", __FUNCTION__);
 		return 500;
 	}
 
@@ -782,6 +814,9 @@ int cwmp_launch_download(struct download *pdownload, enum load_type ltype, struc
 	} else if (http_code == 401) {
 		error = FAULT_CPE_FILE_TRANSFER_AUTHENTICATION_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File server authentication failed (err_code: %d)", http_code);
+	} else if (http_code == DOWNLOAD_RESULT_NO_SPACE) {
+		error = FAULT_CPE_DOWNLOAD_FAILURE;
+		snprintf(err_msg, sizeof(err_msg), "Not enough free space for the download");
 	} else if (http_code != 200) {
 		error = FAULT_CPE_DOWNLOAD_FAILURE;
 		snprintf(err_msg, sizeof(err_msg), "File download failed (err_code: %d)", http_code);
