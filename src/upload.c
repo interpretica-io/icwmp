@@ -499,7 +499,7 @@ void apply_upload()
 	struct list_head *ilist;
 	list_for_each (ilist, &(list_upload)) {
 		struct upload *upload = list_entry(ilist, struct upload, list);
-		int upload_delay = 0;
+		time_t upload_delay = 0;
 		if (upload->scheduled_time > time(NULL)) {
 			upload_delay = upload->scheduled_time - time(NULL);
 		}

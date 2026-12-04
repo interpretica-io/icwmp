@@ -1160,7 +1160,7 @@ void apply_downloads()
 	struct list_head *ilist;
 	list_for_each (ilist, &(list_download)) {
 		struct download *download = list_entry(ilist, struct download, list);
-		int download_delay = 0;
+		time_t download_delay = 0;
 		if (download->scheduled_time > time(NULL)) {
 			download_delay = download->scheduled_time - time(NULL);
 		}
@@ -1204,7 +1204,7 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 	struct transfer_complete *ptransfer_complete = NULL;
 	sched_download = container_of(timeout, struct download, handler_timer);
 	bool outdate = false;
-	int delay;
+	time_t delay;
 	int window_index;
 
 	time_t now = time(NULL);
@@ -1300,7 +1300,7 @@ void apply_schedule_downloads()
 	list_for_each (ilist, &(list_schedule_download)) {
 		struct download *sched_download = list_entry(ilist, struct download, list);
 		time_t now = time(NULL);
-		int download_delay;
+		time_t download_delay;
 		if (sched_download->timewindowstruct[0].windowstart > now)
 			download_delay = sched_download->timewindowstruct[0].windowstart - now;
 		else if (sched_download->timewindowstruct[0].windowend >= now)

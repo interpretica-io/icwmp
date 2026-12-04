@@ -240,7 +240,7 @@ void bkp_session_insert_schedule_inform(int id, time_t time, char *command_key)
 	if (!b) {
 		struct xml_data_struct bkp_xml_sched_inform = {0};
 		bkp_xml_sched_inform.command_key = command_key ? &command_key : NULL;
-		bkp_xml_sched_inform.time = (int *)&time;
+		bkp_xml_sched_inform.time = &time;
 		bkp_xml_sched_inform.id = &id;
 		build_xml_node_data(BKP_SCHEDULE_INFORM_BUILD, bkp_tree, &bkp_xml_sched_inform);
 	}
@@ -260,7 +260,7 @@ void bkp_session_insert_download(struct download *pdownload)
 		bkp_xml_download.password = pdownload->password ? &pdownload->password : NULL;
 		bkp_xml_download.file_size = &pdownload->file_size;
 		bkp_xml_download.target_file_name = pdownload->target_file_name ? &pdownload->target_file_name : NULL;
-		bkp_xml_download.time = (int *)&pdownload->scheduled_time;
+		bkp_xml_download.time = &pdownload->scheduled_time;
 		bkp_xml_download.id = &pdownload->id;
 		build_xml_node_data(BKP_DOWNLOAD_BUILD, bkp_tree, &bkp_xml_download);
 	}
@@ -298,7 +298,7 @@ void bkp_session_insert_change_du_state(struct change_du_state *pchange_du_state
 {
 	LIST_HEAD(cdu_operations_xml_list);
 	struct xml_data_struct bkp_xml_cdu = {0};
-	bkp_xml_cdu.time = (int *)&pchange_du_state->timeout;
+	bkp_xml_cdu.time = &pchange_du_state->timeout;
 	bkp_xml_cdu.command_key = &pchange_du_state->command_key;
 	bkp_xml_cdu.id = &pchange_du_state->id;
 	cdu_operations_list_to_xml_data_list(&(pchange_du_state->list_operation), &cdu_operations_xml_list);
@@ -317,7 +317,7 @@ void bkp_session_insert_upload(struct upload *pupload)
 		bkp_xml_upload.file_type = &pupload->file_type;
 		bkp_xml_upload.username = &pupload->username;
 		bkp_xml_upload.password = &pupload->password;
-		bkp_xml_upload.time = (int *)&pupload->scheduled_time;
+		bkp_xml_upload.time = &pupload->scheduled_time;
 		bkp_xml_upload.url = &pupload->url;
 		bkp_xml_upload.id = &pupload->id;
 		build_xml_node_data(BKP_UPLOAD_BUILD, bkp_tree, &bkp_xml_upload);
@@ -379,7 +379,7 @@ void bkp_session_insert_du_state_change_complete(struct du_state_change_complete
 	LIST_HEAD(opresult_xml_data_list);
 	cdu_operations_result_list_to_xml_data_list(&(pdu_state_change_complete->list_opresult), &opresult_xml_data_list);
 	bkp_xml_auto_cdu_complete.command_key = &pdu_state_change_complete->command_key;
-	bkp_xml_auto_cdu_complete.time = (int *)&pdu_state_change_complete->timeout;
+	bkp_xml_auto_cdu_complete.time = &pdu_state_change_complete->timeout;
 	bkp_xml_auto_cdu_complete.data_list = &opresult_xml_data_list;
 	bkp_xml_auto_cdu_complete.id = &pdu_state_change_complete->id;
 	build_xml_node_data(BKP_CDU_COMPLETE_BUILD, bkp_tree, &bkp_xml_auto_cdu_complete);
@@ -448,7 +448,7 @@ static void load_schedule_inform(mxml_node_t *tree)
 
 	struct xml_data_struct bkp_xml_schedule_inform = {0};
 	bkp_xml_schedule_inform.command_key = &command_key;
-	bkp_xml_schedule_inform.time = (int *)&scheduled_time;
+	bkp_xml_schedule_inform.time = &scheduled_time;
 	// <id> is always written by bkp_session_insert_schedule_inform, the loader writes through this pointer
 	bkp_xml_schedule_inform.id = &id;
 	load_xml_node_data(BKP_SCHEDULE_INFORM, tree, &bkp_xml_schedule_inform);
@@ -504,7 +504,7 @@ static void load_download(mxml_node_t *tree)
 	bkp_xml_download.password = &download_request->password;
 	bkp_xml_download.file_size = &download_request->file_size;
 	bkp_xml_download.target_file_name = &download_request->target_file_name;
-	bkp_xml_download.time = (int *)&download_request->scheduled_time;
+	bkp_xml_download.time = &download_request->scheduled_time;
 	bkp_xml_download.id = &download_request->id;
 	load_xml_node_data(BKP_DOWNLOAD, tree, &bkp_xml_download);
 
@@ -600,7 +600,7 @@ static void load_upload(mxml_node_t *tree)
 	bkp_xml_upload.file_type = &upload_request->file_type;
 	bkp_xml_upload.username = &upload_request->username;
 	bkp_xml_upload.password = &upload_request->password;
-	bkp_xml_upload.time = (int *)&upload_request->scheduled_time;
+	bkp_xml_upload.time = &upload_request->scheduled_time;
 	bkp_xml_upload.id = &upload_request->id;
 	load_xml_node_data(BKP_UPLOAD, tree, &bkp_xml_upload);
 	upload_request->filetype = get_upload_filetype(upload_request->file_type, &upload_request->f_instance);
@@ -636,7 +636,7 @@ static void load_change_du_state(mxml_node_t *tree)
 
 	struct xml_data_struct bkp_xml_cdu = {0};
 	bkp_xml_cdu.command_key = &change_du_state_request->command_key;
-	bkp_xml_cdu.time = (int *)&change_du_state_request->timeout;
+	bkp_xml_cdu.time = &change_du_state_request->timeout;
 	bkp_xml_cdu.cdu = change_du_state_request;
 	bkp_xml_cdu.id = &change_du_state_request->id;
 	load_xml_node_data(BKP_CDU, tree, &bkp_xml_cdu);
@@ -661,7 +661,7 @@ void load_du_state_change_complete(mxml_node_t *tree)
 
 	struct xml_data_struct bkp_xml_cdu_complete = {0};
 	bkp_xml_cdu_complete.command_key = &du_state_change_complete_request->command_key;
-	bkp_xml_cdu_complete.time = (int *)&du_state_change_complete_request->timeout;
+	bkp_xml_cdu_complete.time = &du_state_change_complete_request->timeout;
 	bkp_xml_cdu_complete.id = &du_state_change_complete_request->id;
 	bkp_xml_cdu_complete.cdu_complete = du_state_change_complete_request;
 	load_xml_node_data(BKP_CDU_COMPLETE_LOAD, tree, &bkp_xml_cdu_complete);

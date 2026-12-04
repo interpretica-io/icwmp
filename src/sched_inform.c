@@ -85,7 +85,7 @@ void apply_schedule_inform()
 	struct list_head *ilist;
 	list_for_each (ilist, &(list_schedule_inform)) {
 		struct schedule_inform *sched_inform = list_entry(ilist, struct schedule_inform, list);
-		int sched_inform_delay = 0;
+		time_t sched_inform_delay = 0;
 		if (sched_inform->scheduled_time > time(NULL)) {
 			sched_inform_delay = sched_inform->scheduled_time - time(NULL);
 		}

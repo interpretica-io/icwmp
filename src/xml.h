@@ -131,6 +131,7 @@ enum xml_tag_types {
 	XML_INTEGER,
 	XML_LINTEGER,
 	XML_TIME,
+	XML_UINTEGER,
 	XML_FUNC,
 	XML_REC,
 	XML_NODE,
@@ -209,7 +210,7 @@ struct xml_data_struct {
 	int *index;
 	int *id;
 	int *bkp_id;
-	int *time;
+	time_t *time;
 	unsigned int *file_size;
 	int *notification;
 	int *scheddown_max_retries;
@@ -221,9 +222,9 @@ struct xml_data_struct {
 	int *max_envelopes;
 	int *retry_count;
 	int *type;
-	long int *delay_seconds;
-	long int *window_start;
-	long int *window_end;
+	time_t *delay_seconds;
+	time_t *window_start;
+	time_t *window_end;
 	time_t *window_start1;
 	time_t *window_start2;
 	time_t *window_end1;
@@ -270,8 +271,8 @@ struct xml_list_data {
 	char *complete_time;
 	char *command_key;
 
-	long int windowstart;
-	long int windowend;
+	time_t windowstart;
+	time_t windowend;
 	int max_retries;
 	int notification;
 	int fault_code;

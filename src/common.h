@@ -715,6 +715,7 @@ void icwmp_cleanmem();
 void icwmp_restart_services(int type, bool is_commit, bool monitor);
 bool icwmp_validate_string_length(char *arg, int max_length);
 bool icwmp_validate_boolean_value(char *arg);
+bool icwmp_parse_decimal(const char *arg, long long min, long long max, long long *value);
 bool icwmp_validate_unsignedint(char *arg);
 bool icwmp_validate_int_in_range(const char *arg, int min, int max);
 char *string_to_hex(const unsigned char *str, size_t size);

@@ -9,7 +9,10 @@
  *
  */
 
+#include <errno.h>
 #include <fcntl.h>
+#include <limits.h>
+#include <stdint.h>
 #include <sys/stat.h>
 #include <stdlib.h>
 #include <string.h>
@@ -879,39 +882,76 @@ bool icwmp_validate_boolean_value(char *arg)
 	return true;
 }
 
-bool icwmp_validate_unsignedint(char *arg)
+static bool is_xml_space(char c)
 {
-	int arg_int;
+	return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+}
 
-	if(arg == NULL)
+/*
+ * Parse a decimal xsd:int/xsd:unsignedInt lexical value and check it against [min, max].
+ * Surrounding XML white space and a leading '+' are accepted, '-' only for negative ranges or zero.
+ * The parsing and the range check are done in 64 bits, so 32 and 64 bit builds give the same result.
+ */
+bool icwmp_parse_decimal(const char *arg, long long min, long long max, long long *value)
+{
+	unsigned long long magnitude;
+	long long result;
+	bool negative = false;
+	char *end = NULL;
+
+	if (arg == NULL)
 		return false;
 
-	if (strcmp(arg, "0") == 0)
-		arg_int = 0;
-	else {
-		arg_int = (int)strtol(arg, NULL, 10);
-		if (arg_int == 0)
-			return false;
+	while (is_xml_space(*arg))
+		arg++;
+
+	if (*arg == '+' || *arg == '-') {
+		negative = (*arg == '-');
+		arg++;
 	}
-	return arg_int >= 0;
+
+	// strtoull() would also accept a sign or space here, only digits are valid
+	if (*arg < '0' || *arg > '9')
+		return false;
+
+	errno = 0;
+	magnitude = strtoull(arg, &end, 10);
+	if (errno == ERANGE)
+		return false;
+
+	while (is_xml_space(*end))
+		end++;
+
+	if (*end != '\0')
+		return false;
+
+	if (negative) {
+		if (magnitude > (unsigned long long)LLONG_MAX + 1)
+			return false;
+		result = (magnitude == (unsigned long long)LLONG_MAX + 1) ? LLONG_MIN : -(long long)magnitude;
+	} else {
+		if (magnitude > (unsigned long long)LLONG_MAX)
+			return false;
+		result = (long long)magnitude;
+	}
+
+	if (result < min || result > max)
+		return false;
+
+	if (value)
+		*value = result;
+
+	return true;
+}
+
+bool icwmp_validate_unsignedint(char *arg)
+{
+	return icwmp_parse_decimal(arg, 0, UINT32_MAX, NULL);
 }
 
 bool icwmp_validate_int_in_range(const char *arg, int min, int max)
 {
-	int arg_int;
-	char *ptr = NULL;
-
-	if(arg == NULL)
-		return false;
-
-	if (strcmp(arg, "0") == 0)
-		arg_int = 0;
-	else {
-		arg_int = (int)strtol(arg, &ptr, 10);
-		if (*ptr != '\0')
-			return false;
-	}
-	return arg_int >= min && arg_int <= max;
+	return icwmp_parse_decimal(arg, min, max, NULL);
 }
 
 char *string_to_hex(const unsigned char *str, size_t size)

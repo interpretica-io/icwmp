@@ -1756,13 +1756,13 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 	time_t scheduled_time;
 	struct list_head *ilist;
 	int fault = FAULT_CPE_NO_FAULT;
-	int delay_seconds = 0;
+	time_t delay_seconds = 0;
 	char err_msg[256] = {0};
 
 
 	struct xml_data_struct schedinform_obj_xml_attrs = {0};
 	schedinform_obj_xml_attrs.command_key = &command_key;
-	schedinform_obj_xml_attrs.delay_seconds = (long int*)&delay_seconds;
+	schedinform_obj_xml_attrs.delay_seconds = &delay_seconds;
 	struct xml_tag_validation schedinform_validation[] = {{"CommandKey", VALIDATE_STR_SIZE, 0, 32}, {"DelaySeconds", VALIDATE_UNINT, 0, 0}};
 	schedinform_obj_xml_attrs.validations = schedinform_validation;
 	schedinform_obj_xml_attrs.nbre_validations = 2;
@@ -1796,7 +1796,7 @@ int cwmp_handle_rpc_cpe_schedule_inform(struct rpc *rpc)
 		goto fault;
 	}
 
-	CWMP_LOG(INFO, "Schedule inform event will start in %us", delay_seconds);
+	CWMP_LOG(INFO, "Schedule inform event will start in %llds", (long long)delay_seconds);
 	schedule_inform = calloc(1, sizeof(struct schedule_inform));
 	if (schedule_inform == NULL) {
 		fault = FAULT_CPE_INTERNAL_ERROR;
@@ -1999,7 +1999,7 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 	download_xml_attrs.url = &download->url;
 	download_xml_attrs.username = &download->username;
 	download_xml_attrs.password = &download->password;
-	download_xml_attrs.delay_seconds = (long int*)&download_delay;
+	download_xml_attrs.delay_seconds = &download_delay;
 	download_xml_attrs.file_type = &download->file_type;
 	download_xml_attrs.file_size = &download->file_size;
 	download_xml_attrs.target_file_name = &download->target_file_name;
@@ -2088,7 +2088,7 @@ int cwmp_handle_rpc_cpe_download(struct rpc *rpc)
 		bkp_session_insert_download(download);
 		bkp_session_save();
 		if (download_delay != 0) {
-			CWMP_LOG(INFO, "Download will start in %us", download_delay);
+			CWMP_LOG(INFO, "Download will start in %llds", (long long)download_delay);
 		} else {
 			CWMP_LOG(INFO, "Download will start at the end of session");
 		}
@@ -2125,7 +2125,7 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	int i = 0, j = 0;
 	int error = FAULT_CPE_NO_FAULT;
 	struct download *schedule_download = NULL;
-	long int schedule_download_delay[4] = { 0, 0, 0, 0 };
+	time_t schedule_download_delay[4] = { 0, 0, 0, 0 };
 	char err_msg[256] = {0};
 
 	if (snprintf(c, sizeof(c), "%s:%s", ns.cwmp, "ScheduleDownload") == -1) {
@@ -2216,10 +2216,10 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 		for (j = 0; j < i * 2 - 1; j++) {
 			if (schedule_download_delay[j] > schedule_download_delay[j + 1]) {
 				error = FAULT_CPE_INVALID_ARGUMENTS;
-				snprintf(err_msg, sizeof(err_msg), "Invalid window start-end=> TimeWindowStruct[1].WindowStart (%ld), \
-					TimeWindowStruct[1].WindowEnd (%ld), TimeWindowStruct[2].WindowStart (%ld), \
-					TimeWindowStruct[2].WindowEnd (%ld)", schedule_download_delay[0], schedule_download_delay[1],
-					schedule_download_delay[2], schedule_download_delay[3]);
+				snprintf(err_msg, sizeof(err_msg), "Invalid window start-end=> TimeWindowStruct[1].WindowStart (%lld), \
+					TimeWindowStruct[1].WindowEnd (%lld), TimeWindowStruct[2].WindowStart (%lld), \
+					TimeWindowStruct[2].WindowEnd (%lld)", (long long)schedule_download_delay[0], (long long)schedule_download_delay[1],
+					(long long)schedule_download_delay[2], (long long)schedule_download_delay[3]);
 				break;
 			}
 		}
@@ -2260,7 +2260,7 @@ int cwmp_handle_rpc_cpe_schedule_download(struct rpc *rpc)
 	bkp_session_insert_schedule_download(schedule_download);
 	bkp_session_save();
 	if (schedule_download_delay[0] != 0) {
-		CWMP_LOG(INFO, "Schedule download will start in %us", schedule_download_delay[0]);
+		CWMP_LOG(INFO, "Schedule download will start in %llds", (long long)schedule_download_delay[0]);
 	} else {
 		CWMP_LOG(INFO, "Schedule Download will start at the end of session");
 	}
@@ -2320,7 +2320,7 @@ int cwmp_handle_rpc_cpe_upload(struct rpc *rpc)
 	upload_xml_attrs.url = &upload->url;
 	upload_xml_attrs.username = &upload->username;
 	upload_xml_attrs.password = &upload->password;
-	upload_xml_attrs.delay_seconds = (long int*)&upload_delay;
+	upload_xml_attrs.delay_seconds = &upload_delay;
 	upload_xml_attrs.file_type = &upload->file_type;
 
 
@@ -2409,7 +2409,7 @@ int cwmp_handle_rpc_cpe_upload(struct rpc *rpc)
 		bkp_session_save();
 		upload->handler_timer.cb = cwmp_start_upload;
 		if (upload_delay != 0) {
-			CWMP_LOG(INFO, "Upload will start in %us", upload_delay);
+			CWMP_LOG(INFO, "Upload will start in %llds", (long long)upload_delay);
 		} else {
 			CWMP_LOG(INFO, "Upload will start at the end of session");
 		}
