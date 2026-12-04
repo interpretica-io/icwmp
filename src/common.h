@@ -719,6 +719,7 @@ bool icwmp_parse_decimal(const char *arg, long long min, long long max, long lon
 bool icwmp_validate_unsignedint(char *arg);
 bool icwmp_validate_int_in_range(const char *arg, int min, int max);
 char *string_to_hex(const unsigned char *str, size_t size);
+FILE *fopen_private(const char *path);
 int copy_file(const char *source_file, const char *target_file);
 int icwmp_check_http_connection(void);
 int icwmp_resolve_l3_device(void);

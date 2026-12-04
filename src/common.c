@@ -974,6 +974,27 @@ char *string_to_hex(const unsigned char *str, size_t size)
 	return hex;
 }
 
+FILE *fopen_private(const char *path)
+{
+	FILE *fp;
+	int fd;
+
+	if (path == NULL)
+		return NULL;
+
+	fd = open(path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, S_IRUSR | S_IWUSR);
+	if (fd < 0)
+		return NULL;
+
+	// An existing file keeps its old mode, so set it again
+	if (fchmod(fd, S_IRUSR | S_IWUSR) != 0 || (fp = fdopen(fd, "w")) == NULL) {
+		close(fd);
+		return NULL;
+	}
+
+	return fp;
+}
+
 int copy_file(const char *source_file, const char *target_file)
 {
 	int ch;
@@ -992,8 +1013,7 @@ int copy_file(const char *source_file, const char *target_file)
 		return -1;
 	}
 
-	// cppcheck-suppress cert-MSC24-C
-	target = fopen(target_file, "wb");
+	target = fopen_private(target_file);
 	if (target == NULL) {
 		fclose(source);
 		CWMP_LOG(ERROR, "Not able to open the target file: %s", target_file);

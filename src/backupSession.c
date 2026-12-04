@@ -54,8 +54,11 @@ void bkp_session_save()
 	if (!bkp_tree)
 		return;
 
-	// cppcheck-suppress cert-MSC24-C
-	fp = fopen(CWMP_BKP_FILE, "w");
+	fp = fopen_private(CWMP_BKP_FILE);
+	if (fp == NULL) {
+		CWMP_LOG(ERROR, "Unable to save %s file", CWMP_BKP_FILE);
+		return;
+	}
 	mxmlSaveFile(bkp_tree, fp, MXML_NO_CALLBACK);
 	fclose(fp);
 }
@@ -64,8 +67,7 @@ void bkp_session_create_file()
 {
 	FILE *pFile;
 
-	// cppcheck-suppress cert-MSC24-C
-	pFile = fopen(CWMP_BKP_FILE, "w");
+	pFile = fopen_private(CWMP_BKP_FILE);
 	if (pFile == NULL) {
 		CWMP_LOG(ERROR, "Unable to create %s file", CWMP_BKP_FILE);
 		return;
