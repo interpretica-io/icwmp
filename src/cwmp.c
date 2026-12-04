@@ -124,7 +124,7 @@ static int create_cwmp_temporary_files(void)
 	set_uci_path_value("/etc/icwmpd", "cwmp_notifications.notifications", "notifications");
 
 	if (!folder_exists("/var/run/icwmpd")) {
-		if (mkdir("/var/run/icwmpd", S_IRWXU | S_IRWXG | S_IRWXO) == -1) {
+		if (mkdir("/var/run/icwmpd", S_IRWXU) == -1) {
 			CWMP_LOG(INFO, "Not able to create the folder /var/run/icwmpd");
 			return CWMP_GEN_ERR;
 		}
