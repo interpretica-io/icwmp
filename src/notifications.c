@@ -851,7 +851,7 @@ void periodic_check_notifiy(struct uloop_timeout *timeout  __attribute__((unused
 	if (is_notify & NOTIF_LW_ACTIVE)
 		cwmp_lwnotification();
 
-	uloop_timeout_set(&check_notify_timer, cwmp_ctx.conf.periodic_notify_interval * 1000);
+	cwmp_uloop_timeout_set_sec(&check_notify_timer, cwmp_ctx.conf.periodic_notify_interval);
 }
 
 void trigger_periodic_notify_check()

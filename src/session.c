@@ -241,6 +241,13 @@ static int cwmp_get_retry_interval(void)
 
 	min = pow(((double)k / 1000), (double)(exp - 1)) * m;
 	max = pow(((double)k / 1000), (double)exp) * m;
+
+	// Keep the interval within int, the conversions below would overflow otherwise
+	if (max > INT_MAX)
+		max = INT_MAX;
+	if (min > max)
+		min = max;
+
 	char *rand = generate_random_string(4);
 	if (rand) {
 		unsigned int dividend = (unsigned int)strtoul(rand, NULL, 16);
@@ -346,10 +353,10 @@ static void schedule_session_retry(void)
 
 	if (!cwmp_ctx.session->session_status.is_heartbeat) {
 		set_cwmp_session_status(SESSION_FAILURE, t);
-		uloop_timeout_set(&retry_session_timer, 1000 * t);
+		cwmp_uloop_timeout_set_sec(&retry_session_timer, t);
 	} else {
 		uloop_timeout_cancel(&heartbeat_session_timer);
-		uloop_timeout_set(&heartbeat_session_timer, 1000 * t);
+		cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, t);
 	}
 }
 
@@ -499,7 +506,10 @@ void trigger_cwmp_session_timer()
 void trigger_cwmp_throttle_session_timer(unsigned int delay)
 {
 	uloop_timeout_cancel(&retry_session_timer);
-	uloop_timeout_set(&throttle_session_timer, delay * 1000 + 10);
+	if (delay == 0)
+		uloop_timeout_set(&throttle_session_timer, 10);
+	else
+		cwmp_uloop_timeout_set_sec(&throttle_session_timer, delay);
 }
 
 void cwmp_schedule_session(struct uloop_timeout *timeout  __attribute__((unused)))
@@ -578,7 +588,7 @@ static void cwmp_periodic_session_timer(struct uloop_timeout *timeout  __attribu
 {
 	if (cwmp_ctx.conf.periodic_enable && cwmp_ctx.conf.period > 0) {
 		cwmp_ctx.session->session_status.next_periodic = time(NULL) + cwmp_ctx.conf.period;
-		uloop_timeout_set(&periodic_session_timer, cwmp_ctx.conf.period * 1000);
+		cwmp_uloop_timeout_set_sec(&periodic_session_timer, cwmp_ctx.conf.period);
 	}
 	if (cwmp_ctx.conf.periodic_enable) {
 		struct session_timer_event *periodic_inform_event = calloc(1, sizeof(struct session_timer_event));
@@ -610,11 +620,11 @@ void initiate_cwmp_periodic_session_feature()
 	if (cwmp_ctx.conf.periodic_enable && cwmp_ctx.conf.period > 0) {
 		if (cwmp_ctx.conf.time > 0){
 			CWMP_LOG(INFO, "Init periodic inform: periodic_inform time = %ld, interval = %d", cwmp_ctx.conf.time, cwmp_ctx.conf.period);
-			uloop_timeout_set(&periodic_session_timer, cwmp_periodic_session_time() * 1000);
+			cwmp_uloop_timeout_set_sec(&periodic_session_timer, cwmp_periodic_session_time());
 		} else {
 			CWMP_LOG(INFO, "Init periodic inform: interval = %d", cwmp_ctx.conf.period);
 			cwmp_ctx.session->session_status.next_periodic = time(NULL) + cwmp_ctx.conf.period;
-			uloop_timeout_set(&periodic_session_timer, cwmp_ctx.conf.period * 1000);
+			cwmp_uloop_timeout_set_sec(&periodic_session_timer, cwmp_ctx.conf.period);
 		}
 	}
 }
@@ -625,9 +635,9 @@ void reinit_cwmp_periodic_session_feature()
 		if (!cwmp_ctx.prev_periodic_enable || (cwmp_ctx.prev_periodic_interval != cwmp_ctx.conf.period) || (cwmp_ctx.prev_periodic_time != cwmp_ctx.conf.time)) {
 			uloop_timeout_cancel(&periodic_session_timer);
 			if ((cwmp_ctx.prev_periodic_time != cwmp_ctx.conf.time) && cwmp_ctx.conf.time > 0)
-				uloop_timeout_set(&periodic_session_timer, cwmp_periodic_session_time() * 1000);
+				cwmp_uloop_timeout_set_sec(&periodic_session_timer, cwmp_periodic_session_time());
 			else
-				uloop_timeout_set(&periodic_session_timer, cwmp_ctx.conf.period * 1000);
+				cwmp_uloop_timeout_set_sec(&periodic_session_timer, cwmp_ctx.conf.period);
 		}
 	} else
 		uloop_timeout_cancel(&periodic_session_timer);
@@ -833,7 +843,7 @@ int run_session_end_func(void)
 
 	if (cwmp_ctx.heart_session) {
 		uloop_timeout_cancel(&heartbeat_session_timer);
-		uloop_timeout_set(&heartbeat_session_timer, cwmp_ctx.heart_session_interval * 1000);
+		cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, cwmp_ctx.heart_session_interval);
 		cwmp_ctx.heart_session = false;
 	}
 

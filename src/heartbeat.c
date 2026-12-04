@@ -55,7 +55,7 @@ void cwmp_heartbeat_session_timer(struct uloop_timeout *timeout  __attribute__((
 		}
 		//struct session_timer_event *heartbeat_inform_event = calloc(1, sizeof(struct session_timer_event));
 
-		uloop_timeout_set(&heartbeat_session_timer, cwmp_ctx.conf.heartbeat_interval * 1000);
+		cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, cwmp_ctx.conf.heartbeat_interval);
 
 		cwmp_ctx.session->session_status.next_heartbeat = false;
 		cwmp_ctx.session->session_status.is_heartbeat = true;
@@ -69,13 +69,13 @@ void intiate_heartbeat_procedures()
 	uloop_timeout_cancel(&heartbeat_session_timer);
 	if (cwmp_ctx.conf.heart_beat_enable) {
 		if (cwmp_ctx.conf.heart_time == 0) {
-			uloop_timeout_set(&heartbeat_session_timer, cwmp_ctx.conf.heartbeat_interval * 1000);
+			cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, cwmp_ctx.conf.heartbeat_interval);
 		} else {
 			time_t hearttime_interval = cwmp_ctx.conf.heart_time - time(NULL);
 			if (hearttime_interval >= 0) {
-				uloop_timeout_set(&heartbeat_session_timer, hearttime_interval * 1000);
+				cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, hearttime_interval);
 			} else {
-				uloop_timeout_set(&heartbeat_session_timer, cwmp_heartbeat_session_time() * 1000);
+				cwmp_uloop_timeout_set_sec(&heartbeat_session_timer, cwmp_heartbeat_session_time());
 			}
 		}
 	}

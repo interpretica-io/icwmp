@@ -89,6 +89,6 @@ void apply_schedule_inform()
 		if (sched_inform->scheduled_time > time(NULL)) {
 			sched_inform_delay = sched_inform->scheduled_time - time(NULL);
 		}
-		uloop_timeout_set(&sched_inform->handler_timer, 1000 * sched_inform_delay);
+		cwmp_uloop_timeout_set_sec(&sched_inform->handler_timer, sched_inform_delay);
 	}
 }

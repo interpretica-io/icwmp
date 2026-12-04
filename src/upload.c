@@ -503,6 +503,6 @@ void apply_upload()
 		if (upload->scheduled_time > time(NULL)) {
 			upload_delay = upload->scheduled_time - time(NULL);
 		}
-		uloop_timeout_set(&upload->handler_timer, 1000 * upload_delay);
+		cwmp_uloop_timeout_set_sec(&upload->handler_timer, upload_delay);
 	}
 }

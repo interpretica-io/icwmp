@@ -1164,7 +1164,7 @@ void apply_downloads()
 		if (download->scheduled_time > time(NULL)) {
 			download_delay = download->scheduled_time - time(NULL);
 		}
-		uloop_timeout_set(&download->handler_timer, 1000 * download_delay);
+		cwmp_uloop_timeout_set_sec(&download->handler_timer, download_delay);
 	}
 }
 
@@ -1210,14 +1210,14 @@ void cwmp_start_schedule_download(struct uloop_timeout *timeout)
 	time_t now = time(NULL);
 	if (sched_download->timewindowstruct[0].windowstart > now) {
 		delay = sched_download->timewindowstruct[0].windowstart - now;
-		uloop_timeout_set(&sched_download->handler_timer, 1000 * delay);
+		cwmp_uloop_timeout_set_sec(&sched_download->handler_timer, delay);
 		return;
 	} else if (sched_download->timewindowstruct[0].windowend >= now) {
 		outdate = false;
 		window_index = 0;
 	} else if (sched_download->timewindowstruct[1].windowstart > now) {
 		delay = sched_download->timewindowstruct[1].windowstart - now;
-		uloop_timeout_set(&sched_download->handler_timer, 1000 * delay);
+		cwmp_uloop_timeout_set_sec(&sched_download->handler_timer, delay);
 		return;
 	} else if (sched_download->timewindowstruct[1].windowend >= now) {
 		outdate = false;
@@ -1312,7 +1312,7 @@ void apply_schedule_downloads()
 		else
 			download_delay = 1;
 
-		uloop_timeout_set(&sched_download->handler_timer, 1000 * download_delay);
+		cwmp_uloop_timeout_set_sec(&sched_download->handler_timer, download_delay);
 	}
 }
 

@@ -46,7 +46,7 @@ void launch_reboot_methods()
 		CWMP_LOG(INFO, "The device will reboot after %ld seconds", cwmp_ctx.conf.delay_reboot);
 		cwmp_ctx.curr_delay_reboot = cwmp_ctx.conf.delay_reboot;
 		uloop_timeout_cancel(&delay_reboot_timer);
-		uloop_timeout_set(&delay_reboot_timer, cwmp_ctx.conf.delay_reboot * 1000);
+		cwmp_uloop_timeout_set_sec(&delay_reboot_timer, cwmp_ctx.conf.delay_reboot);
 	}
 
 	if (cwmp_ctx.conf.schedule_reboot != cwmp_ctx.curr_schedule_reboot && (cwmp_ctx.conf.schedule_reboot - time(NULL)) > 0) {
@@ -54,6 +54,6 @@ void launch_reboot_methods()
 		time_t remaining_time = cwmp_ctx.conf.schedule_reboot - time(NULL);
 		CWMP_LOG(INFO, "The device will reboot after %ld seconds", remaining_time);
 		uloop_timeout_cancel(&schedule_reboot_timer);
-		uloop_timeout_set(&schedule_reboot_timer, remaining_time * 1000);
+		cwmp_uloop_timeout_set_sec(&schedule_reboot_timer, remaining_time);
 	}
 }

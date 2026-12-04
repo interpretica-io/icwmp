@@ -1524,3 +1524,26 @@ void remove_file(const char *file)
 	remove(file);
 #endif
 }
+
+// uloop_timeout_set() takes int milliseconds, which overflows after about 24.8 days.
+// uloop keeps the deadline as a CLOCK_MONOTONIC timeval and compares it in 64 bits,
+// so set the deadline directly in seconds instead.
+int cwmp_uloop_timeout_set_sec(struct uloop_timeout *timeout, time_t seconds)
+{
+	struct timespec ts;
+
+	if (timeout == NULL)
+		return -1;
+
+	if (timeout->pending)
+		uloop_timeout_cancel(timeout);
+
+	if (seconds < 0)
+		seconds = 0;
+
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	timeout->time.tv_sec = ts.tv_sec + seconds;
+	timeout->time.tv_usec = ts.tv_nsec / 1000;
+
+	return uloop_timeout_add(timeout);
+}

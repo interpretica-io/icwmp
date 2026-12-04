@@ -765,4 +765,5 @@ bool is_file_tar(FILE *f);
 bool is_file_json(FILE *f);
 
 void remove_file(const char *file);
+int cwmp_uloop_timeout_set_sec(struct uloop_timeout *timeout, time_t seconds);
 #endif
