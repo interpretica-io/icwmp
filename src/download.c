@@ -302,7 +302,7 @@ void ubus_get_available_bank_callback(struct ubus_request *req, int type __attri
 	{
 		struct blob_attr *tb[8] = { NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL };
 		blobmsg_parse(p, 8, tb, blobmsg_data(cur), blobmsg_len(cur));
-		if (!tb[0])
+		if (!tb[0] || !tb[1] || !tb[2])
 			continue;
 
 		if (blobmsg_get_bool(tb[2]) == false) {
