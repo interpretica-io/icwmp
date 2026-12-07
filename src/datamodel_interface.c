@@ -910,6 +910,12 @@ bool cwmp_add_object(const char *object_name, struct object_result *res)
 		return false;
 	}
 
+	if (len >= (int)sizeof(ob_path)) {
+		res->fault_code = FAULT_9005;
+		snprintf(res->fault_msg, sizeof(res->fault_msg), "Object name is too long");
+		return false;
+	}
+
 	snprintf(ob_path, sizeof(ob_path), "%s", object_name);
 	if (ob_path[len - 1] != '.') {
 		res->fault_code = FAULT_9005;
@@ -917,7 +923,7 @@ bool cwmp_add_object(const char *object_name, struct object_result *res)
 		return false;
 	}
 
-	if (ob_path[len - 2] == ']') {
+	if (len > 1 && ob_path[len - 2] == ']') {
 		/* Top.Group.Object.[a]. */
 		ob_path[len - 2] = '\0';
 
