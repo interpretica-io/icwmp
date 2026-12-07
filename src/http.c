@@ -322,6 +322,7 @@ static void http_set_connection_options()
 static bool valid_cookie_path(const char *cookie)
 {
 	char *ptr = NULL;
+	char *saveptr = NULL;
 	int count;
 	char value[5120] = {0};
 
@@ -330,10 +331,10 @@ static bool valid_cookie_path(const char *cookie)
 
 	snprintf(value, sizeof(value), "%s", cookie);
 	/* path should be the third field */
-	ptr = strtok(value, "\t");
+	ptr = strtok_r(value, "\t", &saveptr);
 	count = 1;
 	while (ptr && count < 3) {
-		ptr = strtok(NULL, "\t");
+		ptr = strtok_r(NULL, "\t", &saveptr);
 		count = count + 1;
 	}
 

@@ -143,7 +143,8 @@ static void get_value_from_header(const char *data)
 	CWMP_MEMSET(header, 0, header_len);
 	CWMP_STRNCPY(header, data, header_len);
 
-	char *start = strtok(header, ",");
+	char *saveptr = NULL;
+	char *start = strtok_r(header, ",", &saveptr);
 	while (start) {
 		char *eq = strchr(start, '=');
 		if (eq == NULL)
@@ -168,7 +169,7 @@ static void get_value_from_header(const char *data)
 			snprintf(param[ind].value, sizeof(param[ind].value), "%s", val);
 		}
 
-		start = strtok(NULL, ",");
+		start = strtok_r(NULL, ",", &saveptr);
 	}
 }
 
