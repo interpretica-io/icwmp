@@ -188,8 +188,10 @@ char *upload_file_task_function(char *task)
 	struct blob_attr *tb[6] = { NULL, NULL, NULL, NULL, NULL};
 	blobmsg_parse(p, 6, tb, blobmsg_data(bbuf.head), blobmsg_len(bbuf.head));
 	char *task_name = blobmsg_get_string(tb[0]);
-	if (CWMP_STRCMP(task_name, "upload") != 0)
+	if (CWMP_STRCMP(task_name, "upload") != 0) {
+		blob_buf_free(&bbuf);
 		return NULL;
+	}
 	char *file_path = blobmsg_get_string(tb[1]);
 	char *url = blobmsg_get_string(tb[2]);
 	char *username = blobmsg_get_string(tb[3]);
@@ -197,6 +199,7 @@ char *upload_file_task_function(char *task)
 	char *interface = blobmsg_get_string(tb[5]);
 
 	long http_code = upload_file(file_path, url, username, password, interface);
+	blob_buf_free(&bbuf);
 	char *http_ret = (char *)malloc(16 * sizeof(char));
 	if (http_ret == NULL)
 		return NULL;
@@ -209,10 +212,9 @@ char *upload_file_task_function(char *task)
 int upload_file_in_subprocess(const char *file_path, const char *url, const char *username, const char *password)
 {
 	if (url == NULL) {
-		CWMP_LOG(ERROR, "upload %s: url is null");
+		CWMP_LOG(ERROR, "upload %s: url is null", __FUNCTION__);
 		return 500;
 	}
-	subprocess_start(upload_file_task_function);
 
 	struct blob_buf bbuf;
 	CWMP_MEMSET(&bbuf, 0, sizeof(struct blob_buf));
@@ -229,12 +231,20 @@ int upload_file_in_subprocess(const char *file_path, const char *url, const char
 	char *upload_task = blobmsg_format_json(bbuf.head, true);
 	blob_buf_free(&bbuf);
 
-	if (upload_task != NULL) {
-		char *ret = execute_task_in_subprocess(upload_task);
+	if (upload_task == NULL)
+		return 500;
+
+	if (CWMP_OK != subprocess_start(upload_file_task_function)) {
+		CWMP_LOG(ERROR, "Failed to spawn subprocess to start upload");
 		FREE(upload_task);
-		return ret ? (int)strtol(ret, NULL, 10) : 500;
+		return 500;
 	}
-	return 500;
+
+	char *ret = execute_task_in_subprocess(upload_task);
+	FREE(upload_task);
+	int http_code = ret ? (int)strtol(ret, NULL, 10) : 500;
+	FREE(ret);
+	return http_code;
 }
 
 /*

@@ -202,13 +202,14 @@ char *download_file_task_function(char *task)
 {
 
 	struct blob_buf bbuf;
-	CWMP_MEMSET(&bbuf, 0, sizeof(struct blob_buf));
-	blob_buf_init(&bbuf, 0);
 
 	if (task == NULL) {
 		CWMP_LOG(ERROR, "download %s: task is null", __FUNCTION__);
 		return NULL;
 	}
+
+	CWMP_MEMSET(&bbuf, 0, sizeof(struct blob_buf));
+	blob_buf_init(&bbuf, 0);
 	if (blobmsg_add_json_from_string(&bbuf, task) == false) {
 		blob_buf_free(&bbuf);
 		return NULL;
@@ -218,8 +219,10 @@ char *download_file_task_function(char *task)
 	struct blob_attr *tb[6] = { NULL, NULL, NULL, NULL, NULL};
 	blobmsg_parse(p, 6, tb, blobmsg_data(bbuf.head), blobmsg_len(bbuf.head));
 	char *task_name = blobmsg_get_string(tb[0]);
-	if (CWMP_STRCMP(task_name, "download") != 0)
+	if (CWMP_STRCMP(task_name, "download") != 0) {
+		blob_buf_free(&bbuf);
 		return NULL;
+	}
 	char *file_path = blobmsg_get_string(tb[1]);
 	char *url = blobmsg_get_string(tb[2]);
 	char *username = blobmsg_get_string(tb[3]);
@@ -227,7 +230,11 @@ char *download_file_task_function(char *task)
 	char *interface = blobmsg_get_string(tb[5]);
 
 	int http_code = download_file(file_path, url, username, password, interface);
+	blob_buf_free(&bbuf);
 	char *http_ret = (char *)malloc(4 * sizeof(char));
+	if (http_ret == NULL)
+		return NULL;
+
 	snprintf(http_ret, 4, "%d", http_code);
 	http_ret[3] = 0;
 	CWMP_LOG(DEBUG, "download return code [%d=>%s]", http_code, http_ret)
@@ -236,11 +243,6 @@ char *download_file_task_function(char *task)
 
 int download_file_in_subprocess(const char *file_path, const char *url, const char *username, const char *password)
 {
-	if (CWMP_OK != subprocess_start(download_file_task_function)) {
-		CWMP_LOG(ERROR, "Failed to spawn subprocess to start download");
-		return 500;
-	}
-
 	if (url == NULL) {
 		CWMP_LOG(ERROR, "download %s: url is null");
 		return 500;
@@ -261,13 +263,20 @@ int download_file_in_subprocess(const char *file_path, const char *url, const ch
 	char *download_task = blobmsg_format_json(bbuf.head, true);
 	blob_buf_free(&bbuf);
 
-	if (download_task != NULL) {
-		char *ret = execute_task_in_subprocess(download_task);
+	if (download_task == NULL)
+		return 500;
+
+	if (CWMP_OK != subprocess_start(download_file_task_function)) {
+		CWMP_LOG(ERROR, "Failed to spawn subprocess to start download");
 		FREE(download_task);
-		return ret ? (int)strtol(ret, NULL, 10) : 500;
+		return 500;
 	}
 
-	return 500;
+	char *ret = execute_task_in_subprocess(download_task);
+	FREE(download_task);
+	int http_code = ret ? (int)strtol(ret, NULL, 10) : 500;
+	FREE(ret);
+	return http_code;
 }
 /*
  * Check if the downloaded image can be applied
