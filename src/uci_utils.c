@@ -10,6 +10,7 @@
 #include <ctype.h>
 #include <string.h>
 #include <stdlib.h>
+#include <limits.h>
 
 #include "common.h"
 #include "uci_utils.h"
@@ -249,8 +250,11 @@ static void config_get_acs_elements(struct uci_section *s)
 	cwmp_ctx.conf.heartbeat_interval = 30;
 	char *heartbeat_interval = get_value_from_uci_option(acs_tb[UCI_ACS_HEARTBEAT_INTERVAL]);
 	if (strlen(heartbeat_interval) != 0) {
-		int a = (int)strtol(heartbeat_interval, NULL, 10);
-		cwmp_ctx.conf.heartbeat_interval = a;
+		long a = strtol(heartbeat_interval, NULL, 10);
+		if (a >= 20 && a <= INT_MAX)
+			cwmp_ctx.conf.heartbeat_interval = (int)a;
+		else
+			CWMP_LOG(WARNING, "Invalid heartbeat interval [%s], using %d", heartbeat_interval, cwmp_ctx.conf.heartbeat_interval);
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - acs heartbeat interval: %d", cwmp_ctx.conf.heartbeat_interval);
 
@@ -341,15 +345,19 @@ static void config_get_cpe_elements(struct uci_section *s)
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request timeout: %d", cwmp_ctx.conf.cr_timeout);
 
-	int a = 0;
+	long a = 0;
 	bool cpe_port_configured = true;
 	char *port = get_value_from_uci_option(cpe_tb[UCI_CPE_PORT]);
 	if (strlen(port) != 0) {
-		a = (int)strtol(port, NULL, 10);
+		a = strtol(port, NULL, 10);
+		if (a < 0 || a > 65535) {
+			CWMP_LOG(WARNING, "Invalid connection request port [%s], using a random port", port);
+			a = 0;
+		}
 	}
 
 	if (a > 0) {
-		cwmp_ctx.conf.connection_request_port = a;
+		cwmp_ctx.conf.connection_request_port = (int)a;
 		CWMP_LOG(DEBUG, "CWMP CONFIG - cpe connection request port: %d", cwmp_ctx.conf.connection_request_port);
 	} else {
 		cpe_port_configured = false;
@@ -373,8 +381,11 @@ static void config_get_cpe_elements(struct uci_section *s)
 	cwmp_ctx.conf.periodic_notify_interval = DEFAULT_NOTIFY_PERIOD;
 	char *notify_period = get_value_from_uci_option(cpe_tb[UCI_CPE_NOTIFY_PERIOD]);
 	if (strlen(notify_period) != 0) {
-		int a = (int)strtol(notify_period, NULL, 10);
-		cwmp_ctx.conf.periodic_notify_interval = (a != 0) ? a : DEFAULT_NOTIFY_PERIOD;
+		long a = strtol(notify_period, NULL, 10);
+		if (a > 0 && a <= INT_MAX)
+			cwmp_ctx.conf.periodic_notify_interval = (int)a;
+		else if (a != 0)
+			CWMP_LOG(WARNING, "Invalid periodic notify interval [%s], using %d", notify_period, DEFAULT_NOTIFY_PERIOD);
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - cpe periodic notify interval: %d", cwmp_ctx.conf.periodic_notify_interval);
 
@@ -527,8 +538,11 @@ static void config_get_lwn_elements(struct uci_section *s)
 	cwmp_ctx.conf.lwn_port = DEFAULT_LWN_PORT;
 	char *port = get_value_from_uci_option(lwn_tb[UCI_LWN_PORT]);
 	if (strlen(port) != 0) {
-		int a = (int)strtol(port, NULL, 10);
-		cwmp_ctx.conf.lwn_port = a;
+		long a = strtol(port, NULL, 10);
+		if (a >= 0 && a <= 65535)
+			cwmp_ctx.conf.lwn_port = (int)a;
+		else
+			CWMP_LOG(WARNING, "Invalid lwn port [%s], using %d", port, DEFAULT_LWN_PORT);
 	}
 	CWMP_LOG(DEBUG, "CWMP CONFIG - lwn port: %d", cwmp_ctx.conf.lwn_port);
 }
