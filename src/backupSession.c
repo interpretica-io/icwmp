@@ -222,9 +222,11 @@ mxml_node_t *bkp_session_insert_event(int index, char *command_key, int id)
 	b = get_bkp_session_node_by_id(bkp_tree, "cwmp_event", id);
 	if (!b) {
 		struct xml_data_struct bkp_xml_event = {0};
+		char *event_code = (index >= 0 && index < __EVENT_IDX_MAX) ? EVENT_CONST[index].CODE : NULL;
 		bkp_xml_event.command_key = command_key ? &command_key : NULL;
 		bkp_xml_event.id = &id;
 		bkp_xml_event.index = &index;
+		bkp_xml_event.event_code = event_code ? &event_code : NULL;
 		int fault = build_xml_node_data(BKP_EVT_BUILD, bkp_tree, &bkp_xml_event);
 		if (fault != CWMP_OK)
 			return NULL;
@@ -430,14 +432,21 @@ static char *load_child_value(mxml_node_t *tree, const char *sub_name)
 	return value;
 }
 
-static void load_queue_event(mxml_node_t *tree)
+// A skipped entry is dropped, so its id never hides the entry of a new event
+static bool load_queue_event(mxml_node_t *tree)
 {
 	int idx = -1, id = -1;
+	char *event_code = NULL;
+	bool skipped = false;
 
 	struct xml_data_struct bkp_xml_evt = {0};
 	bkp_xml_evt.index = &idx;
 	bkp_xml_evt.id = &id;
+	bkp_xml_evt.event_code = &event_code;
+	bkp_xml_evt.event_skipped = &skipped;
 	load_xml_node_data(BKP_EVT_LOAD, tree, &bkp_xml_evt);
+	FREE(event_code);
+	return !skipped;
 }
 
 static void load_schedule_inform(mxml_node_t *tree)
@@ -806,7 +815,7 @@ int cwmp_load_saved_session(char **ret, enum backup_loading load)
 		}
 		if (load == ALL) {
 			if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "cwmp_event") == 0) {
-				load_queue_event(b);
+				keep = load_queue_event(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "download") == 0) {
 				keep = load_download(b);
 			} else if (ntype == MXML_ELEMENT && CWMP_STRCMP(elem_name, "upload") == 0) {

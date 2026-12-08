@@ -233,6 +233,7 @@ struct xml_data_struct {
 	bool *notification_change;
 	bool *writable;
 	bool *is_download;
+	char **event_code;
 
 	//Useful attributes
 	struct list_head *data_list; //Load/Build XML list nodes
@@ -248,6 +249,7 @@ struct xml_data_struct {
 	int *cdu_type;
 	int rpc_enum;
 	bool inc_counter;
+	bool *event_skipped;
 };
 
 struct xml_list_data {

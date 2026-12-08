@@ -37,6 +37,7 @@ enum event_retry_after_enum
 	EVENT_RETRY_AFTER_BOOTSTRAP = 0x4
 };
 
+// Add a new event only after the last real event, never insert in between or reorder
 enum event_idx_enum
 {
 	EVENT_IDX_0BOOTSTRAP,

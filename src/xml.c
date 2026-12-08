@@ -33,6 +33,7 @@ const char *cwmp_urls[] = { "urn:dslforum-org:cwmp-1-0", "urn:dslforum-org:cwmp-
 static void load_notification_xml_schema(mxml_node_t **tree);
 static int load_upload_filetype(mxml_node_t *b, struct xml_data_struct *xml_attrs);
 static int load_backup_event_command_key(mxml_node_t *b, struct xml_data_struct *xml_attrs);
+static int load_backup_event_code(mxml_node_t *b, struct xml_data_struct *xml_attrs);
 static int load_backup_event_parameter(mxml_node_t *b, struct xml_data_struct *xml_attrs);
 static int load_get_rpc_method_acs_resp_string(mxml_node_t *b, struct xml_data_struct *xml_attrs);
 static int load_download_filetype(mxml_node_t *b, struct xml_data_struct *xml_attrs);
@@ -131,11 +132,11 @@ struct xml_node_data xml_nodes_data[] = {
 		/*
 		 * XML Backup Session
 		 */
-		[BKP_EVT_LOAD] = {XML_SINGLE, 0, NULL, {{"id", XML_INTEGER, 0, NULL}, {"index", XML_INTEGER, 0, NULL}, {"CommandKey", XML_FUNC, XML_SWITCH, load_backup_event_command_key}, {"parameter", XML_REC, BKP_EVT_PARAM_REF, NULL}}},
+		[BKP_EVT_LOAD] = {XML_SINGLE, 0, NULL, {{"id", XML_INTEGER, 0, NULL}, {"index", XML_INTEGER, 0, NULL}, {"event_code", XML_FUNC, 0, load_backup_event_code}, {"CommandKey", XML_FUNC, XML_SWITCH, load_backup_event_command_key}, {"parameter", XML_REC, BKP_EVT_PARAM_REF, NULL}}},
 		[BKP_EVT_PARAM_REF] = {XML_LIST, BKP_EVT_SINGLE_PARAM, "parameter", {}},
 		[BKP_EVT_SINGLE_PARAM] = {XML_SINGLE, 0, NULL, {{"string", XML_FUNC, 0, load_backup_event_parameter}}},
 		[BKP_EVT_BUILD] = {XML_SINGLE, 0, NULL, {{"cwmp_event", XML_REC, BKP_EVT_BUILD_REF, NULL}}},
-		[BKP_EVT_BUILD_REF] = {XML_SINGLE, 0, NULL, {{"id", XML_INTEGER, 0, NULL}, {"index", XML_INTEGER, 0, NULL}, {"CommandKey", XML_STRING, XML_SWITCH, NULL}}},
+		[BKP_EVT_BUILD_REF] = {XML_SINGLE, 0, NULL, {{"id", XML_INTEGER, 0, NULL}, {"index", XML_INTEGER, 0, NULL}, {"event_code", XML_STRING, 0, NULL}, {"CommandKey", XML_STRING, XML_SWITCH, NULL}}},
 		[BKP_SCHEDULE_INFORM_BUILD] = {XML_SINGLE, 0, NULL, {{"schedule_inform", XML_REC, BKP_SCHEDULE_INFORM, NULL}}},
 		[BKP_SCHEDULE_INFORM] = {XML_SINGLE, 0, NULL, {{"id", XML_INTEGER, 0, NULL}, {"CommandKey", XML_STRING, XML_SWITCH, NULL}, {"time", XML_TIME, 0, NULL}}},
 		[BKP_DOWNLOAD_BUILD] = {XML_SINGLE, 0, NULL, {{"download", XML_REC, BKP_DOWNLOAD, NULL}}},
@@ -244,7 +245,8 @@ char* xml_tags_names[] = {
 		"NextLevel",
 		"NotificationChange",
 		"Writable",
-		"IsDownload"
+		"IsDownload",
+		"event_code"
 };
 
 static char *convert_xml_node_to_string(mxml_node_t *node, mxml_save_cb_t cb)
@@ -321,6 +323,23 @@ void cwmp_free_all_xml_data_list(struct list_head *list)
 	}
 }
 
+// Keeps only the last event_code of the entry, a repeated tag must not leak the previous copy
+int load_backup_event_code(mxml_node_t *b, struct xml_data_struct *xml_attrs)
+{
+	const char *code = NULL;
+
+	if (xml_attrs->event_code == NULL)
+		return FAULT_CPE_NO_FAULT;
+
+	mxml_node_t *c = mxmlWalkNext(b, b, MXML_DESCEND);
+	if (c && mxmlGetType(c) == MXML_OPAQUE)
+		code = mxmlGetOpaque(c);
+
+	FREE(*(xml_attrs->event_code));
+	*(xml_attrs->event_code) = strdup(code ? code : "");
+	return FAULT_CPE_NO_FAULT;
+}
+
 int load_backup_event_command_key(mxml_node_t *b __attribute__((unused)), struct xml_data_struct *xml_attrs)
 {
 	const char *command_key = NULL;
@@ -330,12 +349,39 @@ int load_backup_event_command_key(mxml_node_t *b __attribute__((unused)), struct
 		command_key = mxmlGetOpaque(c);
 	}
 
-	if (xml_attrs->index && *(xml_attrs->index) > -1) {
-		if (EVENT_CONST[*(xml_attrs->index)].RETRY & EVENT_RETRY_AFTER_REBOOT) {
-			xml_attrs->event_save = cwmp_add_event_container(*(xml_attrs->index), ((command_key != NULL) ? command_key : ""));
-			if (xml_attrs->event_save != NULL)
-				xml_attrs->event_save->id = *(xml_attrs->id);
+	// The event is found by its code, its saved index differs between builds
+	const char *code = xml_attrs->event_code ? *(xml_attrs->event_code) : NULL;
+	int saved_idx = xml_attrs->index ? *(xml_attrs->index) : -1;
+	int idx = -1;
+
+	if (CWMP_STRLEN(code) == 0) {
+		CWMP_LOG(ERROR, "Skip the saved event with index %d, it has no event code", saved_idx);
+		if (xml_attrs->event_skipped)
+			*(xml_attrs->event_skipped) = true;
+		return FAULT_CPE_NO_FAULT;
+	}
+
+	for (int i = 0; i < __EVENT_IDX_MAX; i++) {
+		if (EVENT_CONST[i].CODE != NULL && strcmp(code, EVENT_CONST[i].CODE) == 0) {
+			idx = i;
+			break;
 		}
+	}
+
+	if (idx == -1) {
+		CWMP_LOG(ERROR, "Skip the saved event [%s], it is not supported", code);
+		if (xml_attrs->event_skipped)
+			*(xml_attrs->event_skipped) = true;
+		return FAULT_CPE_NO_FAULT;
+	}
+
+	if (idx != saved_idx)
+		CWMP_LOG(INFO, "Saved event [%s] had index %d, now %d", code, saved_idx, idx);
+
+	if (EVENT_CONST[idx].RETRY & EVENT_RETRY_AFTER_REBOOT) {
+		xml_attrs->event_save = cwmp_add_event_container(idx, ((command_key != NULL) ? command_key : ""));
+		if (xml_attrs->event_save != NULL && xml_attrs->id != NULL)
+			xml_attrs->event_save->id = *(xml_attrs->id);
 	}
 	return FAULT_CPE_NO_FAULT;
 }
