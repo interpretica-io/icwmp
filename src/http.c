@@ -516,6 +516,10 @@ int icwmp_http_send_message(char *msg_out, int msg_out_len, char **msg_in)
 		CWMP_LOG(INFO, "Receive HTTP 204 No Content");
 	}
 
+	// A transport error is logged above; here the ACS answered but not with 200/204
+	if (res == CURLE_OK && http_code != 200 && http_code != 204)
+		CWMP_LOG(ERROR, "ACS replied HTTP %ld", http_code);
+
 	if (http_code == 415) {
 		cwmp_ctx.conf.compression = COMP_NONE;
 		goto error;
