@@ -961,8 +961,9 @@ void icwmp_http_server_listen(void)
 		} else {
 			cr_request++;
 			if (cr_request > CONNECTION_REQUEST_RESTRICT_REQUEST) {
-				CWMP_LOG(WARNING, "Too many connection requests %d, block CR for %d Sec", cr_request, CONNECTION_REQUEST_RESTRICT_PERIOD)
-				restrict_start_time = current_time;
+				if (cr_request == CONNECTION_REQUEST_RESTRICT_REQUEST + 1) {
+					CWMP_LOG(WARNING, "Too many connection requests %d, block CR for the rest of the %d Sec period", cr_request, CONNECTION_REQUEST_RESTRICT_PERIOD);
+				}
 				service_available = false;
 			}
 		}
