@@ -973,6 +973,7 @@ int load_single_xml_node_data(int node_ref, mxml_node_t *node, struct xml_data_s
 	int idx, soap_idx;
 	void **ptr = NULL;
 	int error = FAULT_CPE_NO_FAULT;
+	bool rec_done[sizeof(xml_nodes_data[0].xml_tags) / sizeof(struct xml_tag)] = {0};
 	while (b) {
 		const char *xml_node_name = mxmlGetElement(b);
 		mxml_type_t node_type = mxmlGetType(b);
@@ -999,8 +1000,12 @@ int load_single_xml_node_data(int node_ref, mxml_node_t *node, struct xml_data_s
 			}
 
 			if (xml_type == XML_REC) {
-				if ((error = load_xml_node_data(xml_nodes_data[node_ref].xml_tags[soap_idx].rec_ref, node, xml_attrs)) != FAULT_CPE_NO_FAULT)
+				// The nested load walks all of node, so one pass reads every item
+				if (!rec_done[soap_idx]) {
+					rec_done[soap_idx] = true;
+					if ((error = load_xml_node_data(xml_nodes_data[node_ref].xml_tags[soap_idx].rec_ref, node, xml_attrs)) != FAULT_CPE_NO_FAULT)
 						return error;
+				}
 				b = mxmlWalkNext(b, node, MXML_DESCEND);
 				continue;
 			}
