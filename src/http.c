@@ -12,6 +12,7 @@
  */
 #include <arpa/inet.h>
 #include <string.h>
+#include <time.h>
 #include <ctype.h>
 #include <fcntl.h>
 #include <sys/ioctl.h>
@@ -922,6 +923,7 @@ void icwmp_http_server_listen(void)
 	int c;
 	int cr_request = 0;
 	time_t restrict_start_time = 0;
+	bool restrict_started = false;
 	struct sockaddr_in6 client;
 
 	//Listen
@@ -946,23 +948,29 @@ void icwmp_http_server_listen(void)
 
 			listen(cwmp_ctx.cr_socket_desc, 5);
 			cr_request = 0;
-			restrict_start_time = 0;
+			restrict_started = false;
 			continue;
 		}
 
 		bool service_available;
 		time_t current_time;
 
-		current_time = time(NULL);
+		/* A step of the wall clock must not move the end of the period */
+		struct timespec now = {0};
+
+		clock_gettime(CLOCK_MONOTONIC, &now);
+		current_time = now.tv_sec;
 		service_available = true;
-		if ((restrict_start_time == 0) || ((current_time - restrict_start_time) > CONNECTION_REQUEST_RESTRICT_PERIOD)) {
+		if (!restrict_started || ((current_time - restrict_start_time) > CONNECTION_REQUEST_RESTRICT_PERIOD)) {
+			restrict_started = true;
 			restrict_start_time = current_time;
 			cr_request = 1;
 		} else {
 			cr_request++;
 			if (cr_request > CONNECTION_REQUEST_RESTRICT_REQUEST) {
-				CWMP_LOG(WARNING, "Too many connection requests %d, block CR for %d Sec", cr_request, CONNECTION_REQUEST_RESTRICT_PERIOD)
-				restrict_start_time = current_time;
+				if (cr_request == CONNECTION_REQUEST_RESTRICT_REQUEST + 1) {
+					CWMP_LOG(WARNING, "Too many connection requests %d, block CR for the rest of the %d Sec period", cr_request, CONNECTION_REQUEST_RESTRICT_PERIOD);
+				}
 				service_available = false;
 			}
 		}
