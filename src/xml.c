@@ -1526,7 +1526,7 @@ char *xml__get_attribute_name_by_value(mxml_node_t *node,	const char  *value)
 	for (i = 0; i < attributes_nbre; i++) {
 		char *attr_name = NULL;
 		const char *attr_value = mxmlElementGetAttrByIndex(node, i, (const char **)&attr_name);
-		if (attr_value && CWMP_STRCMP(attr_value, value) == 0)
+		if (attr_value && CWMP_STRCMP(attr_value, value) == 0 && CWMP_STRNCMP(attr_name, "xmlns:", 6) == 0)
 			return attr_name;
 	}
 	return NULL;
